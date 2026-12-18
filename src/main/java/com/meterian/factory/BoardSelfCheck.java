@@ -41,7 +41,8 @@ final class BoardSelfCheck {
         FactoryDefinition definition = BuiltInDefinition.load();
         shared.board().recordIssue(new Issue(1, CARD_TITLE, "", Set.of(RequestLabels.FACTORY)),
                 IssueRecord.queued(1, definition.workflow().start()));
-        WebServer server = Main.createWebServer(configuration, shared, new UnavailableLiveSessions(), false,
+        WebServer server = Main.createWebServer(configuration, shared, UnavailableLiveSessions.createForApiKey(),
+                false,
                 refuseLabels(), DefinitionLookup.builtInOnly(definition), Optional::empty, () -> 0, () -> 0, () -> { },
                 folder.resolve("claude-home")).orElseThrow();
         server.start();

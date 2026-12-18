@@ -26,6 +26,7 @@ import com.meterian.factory.setup.WorkerFileFinder;
 import com.meterian.factory.state.IssueRecord;
 import com.meterian.factory.testing.FakeGitHubClient;
 import com.meterian.factory.testing.FakeLiveSessions;
+import com.meterian.factory.testing.FakePrograms;
 import com.meterian.factory.testing.RecordStates;
 import com.meterian.factory.web.CardFingerprint;
 import com.meterian.factory.web.NoPasswordLogin;
@@ -110,16 +111,9 @@ class MainTest {
     private Map<String, String> createEnvironmentWithAllCommands() throws IOException {
         Path binDirectory = Files.createDirectories(temporaryDirectory.resolve("bin"));
         for (String command : StartChecks.listRequiredCommands("claude")) {
-            writeFakeProgram(binDirectory, command);
+            FakePrograms.write(binDirectory, command);
         }
         return Map.of("PATH", binDirectory.toString(), "FACTORY_GITHUB_TOKEN", "test-token");
-    }
-
-    /** On Windows, the start check finds a program only with an extension of PATHEXT. */
-    private static void writeFakeProgram(Path binDirectory, String command) throws IOException {
-        String fileName = OperatingSystem.detect() == OperatingSystem.WINDOWS ? command + ".exe" : command;
-        Path file = Files.writeString(binDirectory.resolve(fileName), "#!/bin/sh\n");
-        assertThat(file.toFile().setExecutable(true)).isTrue();
     }
 
     @Test
@@ -392,7 +386,7 @@ class MainTest {
         Path binDirectory = Files.createDirectories(temporaryDirectory.resolve("bin"));
         String processGroupProgram = ProcessGroupLauncher.createForThisSystem().program();
         for (String command : List.of("claude", "git", processGroupProgram, "kill")) {
-            writeFakeProgram(binDirectory, command);
+            FakePrograms.write(binDirectory, command);
         }
         Path configuration = writeConfiguration("claude");
 
@@ -420,8 +414,8 @@ class MainTest {
     @EnabledOnOs(OS.WINDOWS)
     void onWindowsRefusesToStartWhenShIsMissing() throws IOException {
         Path binDirectory = Files.createDirectories(temporaryDirectory.resolve("bin"));
-        writeFakeProgram(binDirectory, "claude");
-        writeFakeProgram(binDirectory, "git");
+        FakePrograms.write(binDirectory, "claude");
+        FakePrograms.write(binDirectory, "git");
         Path configuration = writeConfiguration("claude");
 
         int exitCode = runMain(new String[] {"run", "--config", configuration.toString()},

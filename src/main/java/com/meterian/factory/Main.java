@@ -14,6 +14,7 @@ import com.meterian.factory.configuration.ConfigurationException;
 import com.meterian.factory.configuration.ConfigurationLoader;
 import com.meterian.factory.configuration.ConfigurationReport;
 import com.meterian.factory.configuration.FactoryConfiguration;
+import com.meterian.factory.configuration.ProviderName;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.configuration.WebSettings;
 import com.meterian.factory.definition.BuiltInDefinition;
@@ -270,7 +271,7 @@ public final class Main {
             Optional<Path> definitionFolder = options.verifyDefinitionFolder();
             RetrySettings retries = readRetrySettings();
             StartChecks.verifyCredential(environment, configuration.claude().provider());
-            verifyCommands(configuration, CommandLookup.fromEnvironment(environment));
+            verifyCommands(configuration, CommandLookup.createFromEnvironment(environment));
             Gatekeeper.ensure(configuration.gatekeeperDirectory().toAbsolutePath(), configuration.repository().sshUrl());
             String token = StartChecks.readToken(environment, ghToken);
             cloneRepositoryIfMissing(configuration, git);
@@ -425,11 +426,17 @@ public final class Main {
         return EXIT_CREDENTIAL_MISMATCH;
     }
 
-    /** API key mode has no live mode: an interactive claude gets no answer with the key. Windows has no tmux. */
+    /**
+     * API key mode has no live mode: an interactive claude gets no answer with the key. The subscription has no
+     * live mode on Windows yet.
+     */
     private static LiveSessions createLiveSessions(FactoryConfiguration configuration, Provider provider,
                                                    LiveFiles liveFiles) {
+        if (provider.name() == ProviderName.ANTHROPIC_API_KEY) {
+            return UnavailableLiveSessions.createForApiKey();
+        }
         if (!provider.hasLiveMode()) {
-            return new UnavailableLiveSessions();
+            return UnavailableLiveSessions.createForWindows();
         }
         return new TmuxLiveSessions(configuration.claude(), liveFiles, System.getenv(),
                 TmuxLiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.terminalCommand());

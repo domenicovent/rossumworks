@@ -28,8 +28,8 @@ At start, the worker checks that `claude`, `git`, and `sh` are on the `PATH`. It
 extension of `PATHEXT`, so the name `claude` finds `claude.exe`. The worker does not use `kill`, `tmux`, `jq`,
 `setsid`, or `perl` on Windows.
 
-Windows has no live mode yet, also with the subscription. The board shows no live buttons. An issue that needs
-a live conversation waits in "Waits for you", as with an API key.
+On Windows, the subscription has no live mode yet. The board shows no live buttons. An issue that needs a live
+conversation waits in "Waits for you", as with an API key.
 
 ## Install the factory
 

@@ -24,13 +24,13 @@ class CommandLookupTest {
     }
 
     private CommandLookup createLookup(OperatingSystem operatingSystem) {
-        return CommandLookup.fromEnvironment(Map.of("PATH", binDirectory.toString()), operatingSystem);
+        return CommandLookup.createFromEnvironment(Map.of("PATH", binDirectory.toString()), operatingSystem);
     }
 
     @Test
     void onWindowsFindsAProgramWithAnExtensionOfPathext() throws IOException {
         writeExecutable("claude.exe");
-        CommandLookup lookup = CommandLookup.fromEnvironment(
+        CommandLookup lookup = CommandLookup.createFromEnvironment(
                 Map.of("PATH", binDirectory.toString(), "PATHEXT", ".COM;.EXE"), OperatingSystem.WINDOWS);
 
         assertThat(lookup.isExecutable("claude")).isTrue();
@@ -48,7 +48,7 @@ class CommandLookupTest {
     @Test
     void onWindowsIgnoresAnExtensionThatIsNotInPathext() throws IOException {
         writeExecutable("claude.ps1");
-        CommandLookup lookup = CommandLookup.fromEnvironment(
+        CommandLookup lookup = CommandLookup.createFromEnvironment(
                 Map.of("PATH", binDirectory.toString(), "PATHEXT", ".EXE"), OperatingSystem.WINDOWS);
 
         assertThat(lookup.isExecutable("claude")).isFalse();

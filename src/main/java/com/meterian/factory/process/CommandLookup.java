@@ -29,11 +29,12 @@ public final class CommandLookup {
         this.extensions = extensions;
     }
 
-    public static CommandLookup fromEnvironment(Map<String, String> environment) {
-        return fromEnvironment(environment, OperatingSystem.detect());
+    public static CommandLookup createFromEnvironment(Map<String, String> environment) {
+        return createFromEnvironment(environment, OperatingSystem.detect());
     }
 
-    public static CommandLookup fromEnvironment(Map<String, String> environment, OperatingSystem operatingSystem) {
+    public static CommandLookup createFromEnvironment(Map<String, String> environment,
+                                                      OperatingSystem operatingSystem) {
         List<String> folders = splitList(environment.getOrDefault(PATH_VARIABLE, ""), File.pathSeparator);
         if (operatingSystem != OperatingSystem.WINDOWS) {
             return new CommandLookup(folders, List.of());

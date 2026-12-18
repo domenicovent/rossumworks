@@ -13,7 +13,7 @@ class UnavailableLiveSessionsTest {
     private static final String MESSAGE =
             "The live mode is not available with the provider anthropic-api-key. Answer on GitHub.";
 
-    private final UnavailableLiveSessions sessions = new UnavailableLiveSessions();
+    private final UnavailableLiveSessions sessions = UnavailableLiveSessions.createForApiKey();
 
     @Test
     void refusesToOpenASession() {
@@ -27,6 +27,13 @@ class UnavailableLiveSessionsTest {
         assertThatThrownBy(() -> sessions.openTerminal(7))
                 .isInstanceOf(LiveSessionException.class)
                 .hasMessage(MESSAGE);
+    }
+
+    @Test
+    void onWindowsGivesWindowsAsTheReason() {
+        assertThatThrownBy(() -> UnavailableLiveSessions.createForWindows().openTerminal(7))
+                .isInstanceOf(LiveSessionException.class)
+                .hasMessage("The live mode is not available on Windows yet. Answer on GitHub.");
     }
 
     @Test

@@ -3,9 +3,12 @@
 In live mode, you talk to the agent of an issue in a live conversation, through Remote Control of Claude Code.
 Then you give the issue back to the factory. This page tells how you open, use, and end a live conversation.
 
-Only the subscription has the live mode. The API key provider has none. See [Providers](providers.md).
+Only the subscription has the live mode, and only on Linux and macOS. The API key provider has none. See
+[Providers](providers.md). On Windows, the board shows no live buttons, and an issue that needs you waits in
+"Waits for you". See [Getting started](getting-started.md), section "On Windows".
 
-The live mode needs `tmux` and `jq`. The worker does not start without them, also with an API key.
+The live mode needs `tmux` and `jq`. On Linux and macOS, the worker does not start without them, also with an
+API key.
 
 ## Open a live conversation
 

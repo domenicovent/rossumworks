@@ -144,8 +144,9 @@ class ClaudeAgentRunnerTest {
     void honorsAStopRequestedBeforeTheProcessStarts() throws Exception {
         ClaudeSettings settings = settingsFor("success.jsonl", Map.of("FAKE_CLAUDE_SLEEP", "30"));
         ClaudeAgentRunner[] holder = new ClaudeAgentRunner[1];
-        holder[0] = new ClaudeAgentRunner(settings, Clock.systemUTC(), directory, SubscriptionProvider.createForThisSystem(),
-                System.getenv(), issueNumber -> holder[0].stopPhase(issueNumber));
+        holder[0] = new ClaudeAgentRunner(settings, Clock.systemUTC(), directory,
+                SubscriptionProvider.createForThisSystem(), System.getenv(),
+                issueNumber -> holder[0].stopPhase(issueNumber));
         long start = System.nanoTime();
 
         SessionReport report = holder[0].runPhase(requestOf(7));

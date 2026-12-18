@@ -84,9 +84,10 @@ public final class CreateCommand {
     }
 
     private int create(CreateOptions options) throws SetupException, StartupException {
-        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(CLAUDE_PROGRAM), commandLookup());
+        CommandLookup commandLookup = CommandLookup.createFromEnvironment(environment);
+        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(CLAUDE_PROGRAM), commandLookup);
         String token = StartChecks.readToken(environment, ghToken);
-        SetupQuestions questions = new SetupQuestions(console, environment, this::isOnPath, home);
+        SetupQuestions questions = new SetupQuestions(console, environment, commandLookup::isExecutable, home);
         RepositoryName repository = questions.askRepository(options, OriginRemote.readRepository(currentFolder));
         Path workDirectory = questions.askWorkDirectory(options, repository).toAbsolutePath();
         verifyNoWorkerFile(WorkerSettings.configurationFileIn(workDirectory));
@@ -242,14 +243,6 @@ public final class CreateCommand {
             output.println("Cannot copy the " + description + " to " + cache.directory() + ": "
                     + exception.getMessage());
         }
-    }
-
-    private CommandLookup commandLookup() {
-        return CommandLookup.fromEnvironment(environment);
-    }
-
-    private boolean isOnPath(String program) {
-        return commandLookup().isExecutable(program);
     }
 
     private static void verifyNoWorkerFile(Path configurationFile) throws SetupException {
