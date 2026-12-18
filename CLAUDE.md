@@ -48,3 +48,15 @@ read it like the page of a book. Nothing is obscure or truncated.
 One line, and only when the code is complex. Otherwise, write code that
 speaks: clear names and small methods.
 Javadoc can have more than one line, for example a summary and `@param` lines.
+
+## Agent skills
+
+### Issue tracker
+
+The issues are GitHub issues of the fork `domenicovent/rossumworks`, not of the
+upstream `MeterianHQ/rossumworks`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: the glossary is `docs/glossary.md`, and the decisions are in
+`docs/adr/`. See `docs/agents/domain.md`.
