@@ -14,6 +14,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ApiKeyFilesTest {
@@ -24,6 +26,7 @@ class ApiKeyFilesTest {
     Path workDirectory;
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void writesTheFilesForTheOwnerOnly() throws Exception {
         Path settings = ApiKeyFiles.write(workDirectory, KEY);
 
@@ -81,6 +84,7 @@ class ApiKeyFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void makesAFolderThatExistsPrivate() throws Exception {
         Path folder = Files.createDirectory(workDirectory.resolve("credentials"));
         Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxr-xr-x"));
@@ -113,6 +117,7 @@ class ApiKeyFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void acceptsAWorkFolderThatOnlyThePrivateGroupOfTheUserCanWrite() throws Exception {
         assumeTrue(hasPrivateGroup(workDirectory), "The temporary folder must have the private group of the user");
         Files.setPosixFilePermissions(workDirectory, PosixFilePermissions.fromString("rwxrwxr-x"));
@@ -123,6 +128,7 @@ class ApiKeyFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void refusesAWorkFolderThatOtherUsersCanWrite() throws Exception {
         Files.setPosixFilePermissions(workDirectory, PosixFilePermissions.fromString("rwx---rwx"));
 

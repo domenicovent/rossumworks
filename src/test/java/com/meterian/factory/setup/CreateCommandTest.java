@@ -32,6 +32,8 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class CreateCommandTest {
@@ -260,6 +262,7 @@ class CreateCommandTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void copiesTheRunningNativeProgramIntoItsOwnCache() throws IOException {
         pushToMain("package.json", "{}\n");
         Path program = Files.writeString(temporaryDirectory.resolve("rossumworks-0.1.0-linux-x64"), "program");

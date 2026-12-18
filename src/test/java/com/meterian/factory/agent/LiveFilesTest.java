@@ -13,6 +13,8 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class LiveFilesTest {
@@ -44,11 +46,13 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installCreatesANewLiveDirectoryWithOwnerOnlyPermissions() throws IOException {
         assertThat(permissionsOf(temporaryDirectory.resolve("live"))).isEqualTo("rwx------");
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installCreatesTheParentsOfANewLiveDirectoryWithOwnerOnlyPermissions() throws IOException {
         new LiveFiles(temporaryDirectory.resolve("parent/child/live")).install();
 
@@ -57,6 +61,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installRefusesALiveDirectoryThatTheGroupCanWrite() throws IOException {
         Path directory = Files.createDirectories(temporaryDirectory.resolve("shared"));
         Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwxrwx---"));
@@ -68,6 +73,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installRefusesALiveDirectoryThatEveryoneCanWrite() throws IOException {
         Path directory = Files.createDirectories(temporaryDirectory.resolve("open"));
         Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwxrwxrwx"));
@@ -89,6 +95,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installRefusesAParentThatEveryoneCanWrite() throws IOException {
         Path parent = Files.createDirectories(temporaryDirectory.resolve("public-parent"));
         Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("rwxrwxrwx"));
@@ -100,6 +107,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installRefusesAnExistingLiveDirectoryInAParentThatOthersCanWrite() throws IOException {
         Path parent = Files.createDirectories(temporaryDirectory.resolve("group-parent"));
         Files.createDirectory(parent.resolve("live"), PosixFilePermissions.asFileAttribute(
@@ -112,6 +120,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installRefusesAGrandparentThatEveryoneCanWriteWithoutTheStickyBit() throws IOException {
         Path grandparent = Files.createDirectories(temporaryDirectory.resolve("open-grandparent"));
         Path parent = Files.createDirectories(grandparent.resolve("parent"));
@@ -125,6 +134,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installAcceptsAStickyGrandparentOfTheCurrentUser() throws IOException {
         Path grandparent = Files.createDirectories(temporaryDirectory.resolve("sticky-grandparent"));
         Path parent = Files.createDirectories(grandparent.resolve("parent"));
@@ -137,6 +147,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installJudgesALinkedParentByItsRealTarget() throws IOException {
         Path target = Files.createDirectories(temporaryDirectory.resolve("real-target"));
         Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rwxrwxrwx"));
@@ -159,6 +170,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void installAcceptsAnExistingLiveDirectoryOfTheCurrentUser() throws IOException {
         Path directory = Files.createDirectory(temporaryDirectory.resolve("mine"), PosixFilePermissions
                 .asFileAttribute(PosixFilePermissions.fromString("rwx------")));
@@ -176,6 +188,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void requestContinueWritesTheMarkerOfTheHook() throws IOException {
         liveFiles.requestContinue(ISSUE_NUMBER);
 
@@ -259,6 +272,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void theLaunchScriptOfTheIssueIsPrivateToTheOwner() throws IOException {
         Path script = liveFiles.writeLaunchScript(ISSUE_NUMBER, "#!/bin/bash\nexit 0\n");
 

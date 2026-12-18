@@ -19,6 +19,19 @@ class OperatingSystemTest {
     }
 
     @Test
+    void readsWindowsFromTheNamesThatJavaGives() {
+        assertThat(OperatingSystem.parseName("Windows 10")).isEqualTo(OperatingSystem.WINDOWS);
+        assertThat(OperatingSystem.parseName("Windows 11")).isEqualTo(OperatingSystem.WINDOWS);
+        assertThat(OperatingSystem.parseName("Windows Server 2022")).isEqualTo(OperatingSystem.WINDOWS);
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void detectsWindowsOnAWindowsMachine() {
+        assertThat(OperatingSystem.detect()).isEqualTo(OperatingSystem.WINDOWS);
+    }
+
+    @Test
     @EnabledOnOs(OS.MAC)
     void detectsMacosOnAMac() {
         assertThat(OperatingSystem.detect()).isEqualTo(OperatingSystem.MACOS);

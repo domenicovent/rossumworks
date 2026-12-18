@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class GatekeeperTest {
@@ -182,6 +184,7 @@ class GatekeeperTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void leavesAnUpToDateHookUnchanged() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
         Object inodeBefore = Files.getAttribute(hook, "unix:ino");
@@ -195,6 +198,7 @@ class GatekeeperTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void replacesAHookWithANewFileAndLeavesNoTemporaryFile() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
         Files.writeString(hook, "#!/bin/sh\nexit 0\n");

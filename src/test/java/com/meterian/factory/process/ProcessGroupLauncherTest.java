@@ -1,6 +1,7 @@
 package com.meterian.factory.process;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.File;
 import java.io.IOException;
@@ -8,10 +9,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
-/** Linux has perl too, so the tests of the way of macOS run on the two systems. */
+/**
+ * Linux has perl too, so the tests of the way of macOS run on the two systems. Windows has no process groups of
+ * POSIX, so these tests do not run there.
+ */
 class ProcessGroupLauncherTest {
 
     private static final String PATH = System.getenv("PATH");
@@ -19,6 +24,8 @@ class ProcessGroupLauncherTest {
     private static final String PRINT_PROCESS_GROUP = "ps -o pgid= -p $$";
     private static final ProcessGroupLauncher LINUX_LAUNCHER = new ProcessGroupLauncher(OperatingSystem.LINUX);
     private static final ProcessGroupLauncher MACOS_LAUNCHER = new ProcessGroupLauncher(OperatingSystem.MACOS);
+    private static final ProcessGroupLauncher WINDOWS_LAUNCHER = new ProcessGroupLauncher(OperatingSystem.WINDOWS);
+    private static final String WINDOWS_NOT_SUPPORTED = "The factory cannot start a process group on Windows yet.";
 
     private record EndedProcess(long processId, int exitCode, String output) {
 
@@ -31,6 +38,20 @@ class ProcessGroupLauncherTest {
     void linuxNeedsSetsidAndMacosNeedsPerl() {
         assertThat(LINUX_LAUNCHER.program()).isEqualTo("setsid");
         assertThat(MACOS_LAUNCHER.program()).isEqualTo("perl");
+    }
+
+    @Test
+    void onWindowsTheLauncherRefusesToNameAProgram() {
+        assertThatThrownBy(WINDOWS_LAUNCHER::program)
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage(WINDOWS_NOT_SUPPORTED);
+    }
+
+    @Test
+    void onWindowsTheLauncherRefusesToPrepareACommand() {
+        assertThatThrownBy(() -> WINDOWS_LAUNCHER.prepare(List.of("sh", "-c", "true"), Map.of()))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage(WINDOWS_NOT_SUPPORTED);
     }
 
     @Test
@@ -50,6 +71,7 @@ class ProcessGroupLauncherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void onMacosTheCommandLeadsItsProcessGroup() throws Exception {
         EndedProcess process = run(MACOS_LAUNCHER, List.of("sh", "-c", PRINT_PROCESS_GROUP), Map.of("PATH", PATH));
 
@@ -57,6 +79,7 @@ class ProcessGroupLauncherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void onMacosPerlStartsWithALocaleThatTheSystemDoesNotHave() throws Exception {
         EndedProcess process = run(MACOS_LAUNCHER, List.of("sh", "-c", "echo started"),
                 Map.of("PATH", PATH, "LANG", MISSING_LOCALE));
@@ -66,6 +89,7 @@ class ProcessGroupLauncherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void onMacosTheCommandGetsTheLocaleOfTheEnvironment() throws Exception {
         EndedProcess process = run(MACOS_LAUNCHER, List.of("env"),
                 Map.of("PATH", PATH, "LANG", MISSING_LOCALE, "LC_ALL", "en_US.UTF-8"));
@@ -75,6 +99,7 @@ class ProcessGroupLauncherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void onMacosTheCommandGetsNoLocaleThatTheEnvironmentDoesNotHave() throws Exception {
         EndedProcess process = run(MACOS_LAUNCHER, List.of("env"), Map.of("PATH", PATH, "LANG", MISSING_LOCALE));
 
@@ -82,6 +107,7 @@ class ProcessGroupLauncherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void onMacosTheExitCodeIsTheExitCodeOfTheCommand() throws Exception {
         EndedProcess process = run(MACOS_LAUNCHER, List.of("sh", "-c", "exit 7"), Map.of("PATH", PATH));
 
@@ -89,6 +115,7 @@ class ProcessGroupLauncherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void onMacosAMissingCommandGivesTheExitCodeOfTheShell() throws Exception {
         EndedProcess process = run(MACOS_LAUNCHER, List.of("no-such-command-of-the-factory"), Map.of("PATH", PATH));
 
