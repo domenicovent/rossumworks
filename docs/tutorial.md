@@ -22,7 +22,7 @@ You need:
 
 - Linux or macOS. On macOS, the script `tutorial/create-issues.sh` needs bash 4 or later. macOS includes bash 3.2, so
   install a newer bash, for example with `brew install bash`.
-- A JDK 21 or later.
+- A JDK 25 or later.
 - The `claude` CLI.
 - A provider. The provider gives the `claude` sessions their access to Claude, and pays for them. See
   [Providers](providers.md). The default is your Claude subscription, with a `claude` login.

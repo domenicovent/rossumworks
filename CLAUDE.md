@@ -3,7 +3,7 @@
 ## Build
 
 - Build and test with `./mvnw verify`.
-- The build needs a JDK 21 or later.
+- The build needs a JDK 25 or later.
 - The package root is `com.meterian.factory`. Do not add `module-info.java` files.
 
 ## Writing style: Simplified Technical English
