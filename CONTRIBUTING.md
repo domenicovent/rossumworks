@@ -35,7 +35,7 @@ GitHub does not start Build for a pull request of Autofix. Close and reopen the 
 ## The native program
 
 The Maven profile `native` builds the [native program](docs/glossary.md) `target/rossumworks` with GraalVM.
-You need GraalVM CE 25 or later, for example `sdk install java 25-graalce`. Set `JAVA_HOME` to GraalVM,
+You need GraalVM CE 25 or later, for example `sdk install java 25.6.5.1-graalce`. Set `JAVA_HOME` to GraalVM,
 and run:
 
 ```
