@@ -184,7 +184,7 @@ class GatekeeperTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The test compares the unix:ino attribute of the hook.")
     void leavesAnUpToDateHookUnchanged() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
         Object inodeBefore = Files.getAttribute(hook, "unix:ino");
@@ -198,7 +198,7 @@ class GatekeeperTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The test compares the unix:ino attribute of the hook.")
     void replacesAHookWithANewFileAndLeavesNoTemporaryFile() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
         Files.writeString(hook, "#!/bin/sh\nexit 0\n");

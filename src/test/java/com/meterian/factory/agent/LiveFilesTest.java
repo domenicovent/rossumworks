@@ -188,7 +188,7 @@ class LiveFilesTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The test reads the POSIX permissions of the marker.")
     void requestContinueWritesTheMarkerOfTheHook() throws IOException {
         liveFiles.requestContinue(ISSUE_NUMBER);
 

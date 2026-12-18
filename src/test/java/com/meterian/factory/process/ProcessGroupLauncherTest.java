@@ -15,7 +15,7 @@ import org.junit.jupiter.api.condition.OS;
 
 /**
  * Linux has perl too, so the tests of the way of macOS run on the two systems. Windows has no process groups of
- * POSIX, so these tests do not run there.
+ * POSIX, so the tests that start a process with perl do not run there.
  */
 class ProcessGroupLauncherTest {
 

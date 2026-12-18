@@ -262,7 +262,7 @@ class CreateCommandTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows has no native program of the factory.")
     void copiesTheRunningNativeProgramIntoItsOwnCache() throws IOException {
         pushToMain("package.json", "{}\n");
         Path program = Files.writeString(temporaryDirectory.resolve("rossumworks-0.1.0-linux-x64"), "program");
