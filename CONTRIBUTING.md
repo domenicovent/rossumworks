@@ -5,7 +5,7 @@ repository, read the [README](README.md).
 
 ## Build and test
 
-You need a JDK 21 or later. Maven comes with the Maven wrapper `mvnw`, so you do not install it.
+You need a JDK 25 or later. Maven comes with the Maven wrapper `mvnw`, so you do not install it.
 
 Run the build and all the tests:
 
@@ -35,7 +35,7 @@ GitHub does not start Build for a pull request of Autofix. Close and reopen the 
 ## The native program
 
 The Maven profile `native` builds the [native program](docs/glossary.md) `target/rossumworks` with GraalVM.
-You need GraalVM CE 21 or later, for example `sdk install java 21.0.2-graalce`. Set `JAVA_HOME` to GraalVM,
+You need GraalVM CE 25 or later, for example `sdk install java 25.6.5.1-graalce`. Set `JAVA_HOME` to GraalVM,
 and run:
 
 ```

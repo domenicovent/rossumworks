@@ -47,7 +47,7 @@ Each release has these programs. Each program has a `.sha256` file.
 | `rossumworks-$VERSION-linux-x64` | Linux on x64, with glibc 2.34 or later | No |
 | `rossumworks-$VERSION-linux-arm64` | Linux on arm64, with glibc 2.34 or later | No |
 | `rossumworks-$VERSION-macos-arm64` | macOS on arm64 (Apple silicon), version 26 or later | No |
-| `rossumworks-$VERSION.jar` | Any machine of the requirements | Yes, 21 or later |
+| `rossumworks-$VERSION.jar` | Any machine of the requirements | Yes, JDK 25 or later |
 
 The native program and the jar do the same work. In these steps, `<program>` is the file name of the program,
 for example `rossumworks-$VERSION-linux-x64`. To use a native program, do these steps:

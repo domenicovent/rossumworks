@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the worker of the factory with the latest release of rossumworks.
-# It prefers the native program of this machine. Else it uses the jar, which needs a JDK 21 or later.
+# It prefers the native program of this machine. Else it uses the jar, which needs a JDK 25 or later.
 # The arguments go to the run command, for example: .factory/run.sh --config <file>
 set -euo pipefail
 
