@@ -1,5 +1,6 @@
 package com.meterian.factory.process;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +8,7 @@ import java.util.Map;
 /**
  * Prepares a command that leads a new process group, so that ProcessGroup can end the command with its
  * descendants. Linux has the command setsid. macOS has no setsid command, so perl makes the system call there.
+ * Windows has no process groups of POSIX: the command starts directly, and start adds it to a new Job Object.
  */
 public final class ProcessGroupLauncher {
 
@@ -15,8 +17,8 @@ public final class ProcessGroupLauncher {
     private static final String LOCALE_VARIABLE = "LC_ALL";
     private static final String SAFE_LOCALE = "C";
     private static final String SAVED_LOCALE_VARIABLE = "FACTORY_SAVED_LC_ALL";
-    private static final String WINDOWS_NOT_SUPPORTED_MESSAGE =
-            "The factory cannot start a process group on Windows yet.";
+    private static final String WINDOWS_NEEDS_NO_PROGRAM_MESSAGE =
+            "On Windows, the factory starts the command directly, with no launcher program.";
     private static final String PERL_SCRIPT = """
             use POSIX qw(setsid);
             if (exists $ENV{FACTORY_SAVED_LC_ALL}) {
@@ -45,21 +47,28 @@ public final class ProcessGroupLauncher {
         return switch (operatingSystem) {
             case LINUX -> SETSID_PROGRAM;
             case MACOS -> PERL_PROGRAM;
-            case WINDOWS -> throw createWindowsNotSupportedException();
+            case WINDOWS -> throw new UnsupportedOperationException(WINDOWS_NEEDS_NO_PROGRAM_MESSAGE);
         };
     }
 
-    /** The process gets only the given environment. Its process ID is also the ID of its process group. */
+    /**
+     * The process gets only the given environment. On Linux and macOS, its process ID is also the ID of its process
+     * group.
+     */
     public ProcessBuilder prepare(List<String> command, Map<String, String> environment) {
         return switch (operatingSystem) {
             case LINUX -> prepareWithSetsid(command, environment);
             case MACOS -> prepareWithPerl(command, environment);
-            case WINDOWS -> throw createWindowsNotSupportedException();
+            case WINDOWS -> createBuilder(List.of(), command, environment);
         };
     }
 
-    private static UnsupportedOperationException createWindowsNotSupportedException() {
-        return new UnsupportedOperationException(WINDOWS_NOT_SUPPORTED_MESSAGE);
+    /** Starts the process that prepare gives. On Windows, the process joins a new Job Object. */
+    public Process start(ProcessBuilder builder) throws IOException {
+        if (operatingSystem == OperatingSystem.WINDOWS) {
+            return WindowsProcessTree.start(builder);
+        }
+        return builder.start();
     }
 
     private static ProcessBuilder prepareWithSetsid(List<String> command, Map<String, String> environment) {

@@ -14,10 +14,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+/**
+ * The tests of Linux and macOS use setsid, kill, and the arguments of a process, so they do not run on Windows. On
+ * Windows, the sh of Git for Windows gives the Windows process ID of a child in the file /proc/ID/winpid.
+ */
 class ProcessGroupTest {
 
     private static final String PATH = System.getenv("PATH");
@@ -39,6 +47,7 @@ class ProcessGroupTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void endsAProcessThatDoesNotHaveItsGroupYet() throws Exception {
         Path release = directory.resolve("release");
         ProcessBuilder builder = LAUNCHER.prepare(List.of("sleep", "30"), Map.of("PATH", PATH));
@@ -52,6 +61,7 @@ class ProcessGroupTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void endsAChildThatOutlivesTheLeaderOfTheGroup() throws Exception {
         Path childIdFile = directory.resolve("child.pid");
         String command = "sleep 30 & echo $! > " + childIdFile + ".partial; mv " + childIdFile + ".partial "
@@ -66,6 +76,7 @@ class ProcessGroupTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void endsAChildThatStartsWhileTheProcessWithoutGroupGetsTheKill() throws Exception {
         String command = "while :; do sleep " + marker + " & sleep 0.01; done";
         Process process = start(new ProcessBuilder("sh", "-c", command));
@@ -75,6 +86,64 @@ class ProcessGroupTest {
 
         assertThat(process.isAlive()).isFalse();
         assertThat(waitUntil(() -> findProcessesOfTheMarker().isEmpty())).isTrue();
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsEndsAChildThatOutlivesTheLeaderOfTheTree() throws Exception {
+        Path childIdFile = directory.resolve("child.pid");
+        String command = "sleep 30 & cat /proc/$!/winpid > " + quoteForShell(childIdFile) + ".partial; mv "
+                + quoteForShell(childIdFile) + ".partial " + quoteForShell(childIdFile) + "; exit 0";
+        Process process = startWithTheLauncher(List.of("sh", "-c", command));
+        process.waitFor();
+        ProcessHandle child = findChild(childIdFile);
+
+        ProcessGroup.terminate(process);
+
+        assertThat(child.onExit()).succeedsWithin(CONDITION_TIMEOUT);
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsEndsTheChildrenThatStartLate() throws Exception {
+        String childFile = quoteForShell(directory) + "/$child";
+        String command = "while :; do sleep 30 & child=$!; cat /proc/$child/winpid > " + childFile
+                + ".partial; mv " + childFile + ".partial " + childFile + ".pid; sleep 0.05; done";
+        Process process = startWithTheLauncher(List.of("sh", "-c", command));
+        assertThat(waitUntil(() -> readChildIds().size() > 2)).isTrue();
+
+        ProcessGroup.terminate(process);
+
+        assertThat(process.isAlive()).isFalse();
+        assertThat(waitUntil(() -> readChildIds().stream().map(ProcessHandle::of)
+                .noneMatch(child -> child.filter(ProcessHandle::isAlive).isPresent()))).isTrue();
+    }
+
+    /** The process gets the full environment: Windows programs need variables such as SystemRoot. */
+    private static Process startWithTheLauncher(List<String> command) throws IOException {
+        ProcessBuilder builder = LAUNCHER.prepare(command, System.getenv());
+        builder.redirectErrorStream(true);
+        builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        return LAUNCHER.start(builder);
+    }
+
+    /** The sh of Git for Windows reads a path with forward slashes. */
+    private static String quoteForShell(Path file) {
+        return "'" + file.toString().replace('\\', '/') + "'";
+    }
+
+    /** Each child has its own file, and the shell gives it its final name only when the content is complete. */
+    private List<Long> readChildIds() {
+        try (Stream<Path> files = Files.list(directory)) {
+            List<Path> childIdFiles = files.filter(file -> file.toString().endsWith(".pid")).toList();
+            List<Long> childIds = new ArrayList<>();
+            for (Path childIdFile : childIdFiles) {
+                childIds.add(Long.parseLong(Files.readString(childIdFile).strip()));
+            }
+            return childIds;
+        } catch (IOException exception) {
+            return List.of();
+        }
     }
 
     private static void addWaitForReleaseBeforeSetsid(ProcessBuilder builder, Path release) {

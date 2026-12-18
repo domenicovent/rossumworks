@@ -95,7 +95,7 @@ public final class ClaudeAgentRunner implements AgentRunner {
         builder.directory(request.workingDirectory().toFile());
         builder.redirectInput(ProcessBuilder.Redirect.PIPE);
         try {
-            Process process = builder.start();
+            Process process = processGroupLauncher.start(builder);
             logStandardError(process, request.issueNumber());
             writePrompt(process, request);
             return process;

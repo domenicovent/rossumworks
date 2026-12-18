@@ -20,12 +20,14 @@ import org.junit.jupiter.api.condition.OS;
 class ProcessGroupLauncherTest {
 
     private static final String PATH = System.getenv("PATH");
+    private static final String NULL_DEVICE = OperatingSystem.detect() == OperatingSystem.WINDOWS ? "NUL" : "/dev/null";
     private static final String MISSING_LOCALE = "C.utf8";
     private static final String PRINT_PROCESS_GROUP = "ps -o pgid= -p $$";
     private static final ProcessGroupLauncher LINUX_LAUNCHER = new ProcessGroupLauncher(OperatingSystem.LINUX);
     private static final ProcessGroupLauncher MACOS_LAUNCHER = new ProcessGroupLauncher(OperatingSystem.MACOS);
     private static final ProcessGroupLauncher WINDOWS_LAUNCHER = new ProcessGroupLauncher(OperatingSystem.WINDOWS);
-    private static final String WINDOWS_NOT_SUPPORTED = "The factory cannot start a process group on Windows yet.";
+    private static final String WINDOWS_NEEDS_NO_PROGRAM =
+            "On Windows, the factory starts the command directly, with no launcher program.";
 
     private record EndedProcess(long processId, int exitCode, String output) {
 
@@ -41,17 +43,26 @@ class ProcessGroupLauncherTest {
     }
 
     @Test
-    void onWindowsTheLauncherRefusesToNameAProgram() {
+    void onWindowsTheLauncherNeedsNoProgram() {
         assertThatThrownBy(WINDOWS_LAUNCHER::program)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage(WINDOWS_NOT_SUPPORTED);
+                .hasMessage(WINDOWS_NEEDS_NO_PROGRAM);
     }
 
     @Test
-    void onWindowsTheLauncherRefusesToPrepareACommand() {
-        assertThatThrownBy(() -> WINDOWS_LAUNCHER.prepare(List.of("sh", "-c", "true"), Map.of()))
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage(WINDOWS_NOT_SUPPORTED);
+    void onWindowsTheCommandStartsDirectlyWithTheGivenEnvironment() {
+        ProcessBuilder builder = WINDOWS_LAUNCHER.prepare(List.of("sh", "-c", "true"), Map.of("LANG", MISSING_LOCALE));
+
+        assertThat(builder.command()).containsExactly("sh", "-c", "true");
+        assertThat(builder.environment()).isEqualTo(Map.of("LANG", MISSING_LOCALE));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsTheExitCodeIsTheExitCodeOfTheCommand() throws Exception {
+        EndedProcess process = run(WINDOWS_LAUNCHER, List.of("sh", "-c", "exit 7"), System.getenv());
+
+        assertThat(process.exitCode()).isEqualTo(7);
     }
 
     @Test
@@ -127,8 +138,8 @@ class ProcessGroupLauncherTest {
                                     Map<String, String> environment) throws IOException, InterruptedException {
         ProcessBuilder builder = launcher.prepare(command, environment);
         builder.redirectErrorStream(true);
-        builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
-        Process process = builder.start();
+        builder.redirectInput(ProcessBuilder.Redirect.from(new File(NULL_DEVICE)));
+        Process process = launcher.start(builder);
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         return new EndedProcess(process.pid(), process.waitFor(), output);
     }
