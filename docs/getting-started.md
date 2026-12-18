@@ -14,6 +14,23 @@ You need the items in the "Requirements" section of the README. You also need th
 - When `.factory/factory.yaml` sets `merge.required-checks`, the token also needs the permission "Checks: read".
   See [Factory definition](factory-definition.md), section 12.3.
 
+### On Windows
+
+The support of Windows is not complete. The worker starts, and the board opens. Some parts of the work do not
+run on Windows yet. On native Windows 10 or 11 on x64, you need these items in place of the list of the README:
+
+- A JDK 25 or later, for example Temurin 25. Windows has no native program, so you use the jar.
+- Git for Windows. Its `sh` runs the build command and the hooks of the gatekeeper.
+- The `claude` CLI, that is, `claude.exe`. The native installer and npm both install it.
+- `gh`, with a login. Or a GitHub token in `FACTORY_GITHUB_TOKEN`.
+
+At start, the worker checks that `claude`, `git`, and `sh` are on the `PATH`. It finds a program with an
+extension of `PATHEXT`, so the name `claude` finds `claude.exe`. The worker does not use `kill`, `tmux`, `jq`,
+`setsid`, or `perl` on Windows.
+
+Windows has no live mode yet, also with the subscription. The board shows no live buttons. An issue that needs
+a live conversation waits in "Waits for you", as with an API key.
+
 ## Install the factory
 
 1. Prepare the provider of the `claude` sessions:
@@ -75,7 +92,7 @@ from the source. See [Contributing](../CONTRIBUTING.md).
 `create` does these steps in this order:
 
 1. It checks that `claude`, `git`, `kill`, `tmux`, and `jq` are on the `PATH`. It also checks `setsid` on Linux,
-   and `perl` on macOS.
+   and `perl` on macOS. On Windows, it checks only `claude`, `git`, and `sh`.
 2. It asks for the name of your GitHub repository and for the work folder. The **work folder** is the folder of the worker. The
    default is `~/.rossumworks/<owner>-<name>`.
 3. It asks for the address of the board, the terminal command of the live mode, and the provider. Then it

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.meterian.factory.agent.CredentialMismatchException;
 import com.meterian.factory.agent.SessionReport;
 import com.meterian.factory.agent.UsageWindow;
+import com.meterian.factory.process.OperatingSystem;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class SubscriptionProviderTest {
 
     private static final Instant NOW = Instant.parse("2026-11-23T10:00:00Z");
-    private final SubscriptionProvider provider = new SubscriptionProvider();
+    private final SubscriptionProvider provider = new SubscriptionProvider(OperatingSystem.LINUX);
 
     @Test
     void acceptsOnlyTheSubscriptionSource() {
@@ -57,5 +58,18 @@ class SubscriptionProviderTest {
         assertThat(provider.readsUsageWindows()).isTrue();
         assertThat(provider.describe())
                 .isEqualTo("The provider is subscription: the sessions use the claude login of the owner.");
+    }
+
+    @Test
+    void onMacosHasTheLiveMode() {
+        assertThat(new SubscriptionProvider(OperatingSystem.MACOS).hasLiveMode()).isTrue();
+    }
+
+    @Test
+    void onWindowsHasNoLiveModeButReadsTheUsageWindows() {
+        SubscriptionProvider windowsProvider = new SubscriptionProvider(OperatingSystem.WINDOWS);
+
+        assertThat(windowsProvider.hasLiveMode()).isFalse();
+        assertThat(windowsProvider.readsUsageWindows()).isTrue();
     }
 }

@@ -18,6 +18,7 @@ import com.meterian.factory.git.Git;
 import com.meterian.factory.git.ProcessGit;
 import com.meterian.factory.github.GitHubClient;
 import com.meterian.factory.github.PullRequest;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.testing.FakeGitHubClient;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -375,12 +376,12 @@ class CreateCommandTest {
 
     @Test
     void aMissingProgramStopsTheCommand() throws IOException {
-        Files.delete(programs.resolve("tmux"));
+        Files.delete(programs.resolve(createProgramFileName("git")));
 
         int exitCode = runCreate(answering("", "", "", "", "", "y"));
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(errorText()).contains("The factory needs these commands on the PATH: tmux");
+        assertThat(errorText()).contains("The factory needs these commands on the PATH: git");
         assertThat(workDirectory()).doesNotExist();
     }
 
@@ -600,10 +601,15 @@ class CreateCommandTest {
         assertThat(hook.toFile().setExecutable(true)).isTrue();
     }
 
+    /** On Windows, the start check finds a program only with an extension of PATHEXT. */
+    private static String createProgramFileName(String name) {
+        return OperatingSystem.detect() == OperatingSystem.WINDOWS ? name + ".exe" : name;
+    }
+
     private Path createPrograms(List<String> names) throws IOException {
         Path folder = Files.createDirectories(temporaryDirectory.resolve("bin"));
         for (String name : names) {
-            Path program = Files.writeString(folder.resolve(name), "#!/bin/sh\n");
+            Path program = Files.writeString(folder.resolve(createProgramFileName(name)), "#!/bin/sh\n");
             assertThat(program.toFile().setExecutable(true)).isTrue();
         }
         return folder;

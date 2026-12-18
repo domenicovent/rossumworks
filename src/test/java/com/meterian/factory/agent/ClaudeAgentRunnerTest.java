@@ -144,7 +144,7 @@ class ClaudeAgentRunnerTest {
     void honorsAStopRequestedBeforeTheProcessStarts() throws Exception {
         ClaudeSettings settings = settingsFor("success.jsonl", Map.of("FAKE_CLAUDE_SLEEP", "30"));
         ClaudeAgentRunner[] holder = new ClaudeAgentRunner[1];
-        holder[0] = new ClaudeAgentRunner(settings, Clock.systemUTC(), directory, new SubscriptionProvider(),
+        holder[0] = new ClaudeAgentRunner(settings, Clock.systemUTC(), directory, SubscriptionProvider.createForThisSystem(),
                 System.getenv(), issueNumber -> holder[0].stopPhase(issueNumber));
         long start = System.nanoTime();
 
@@ -325,7 +325,7 @@ class ClaudeAgentRunnerTest {
 
     private ClaudeAgentRunner runnerFor(String stream, Map<String, String> options, Map<String, String> parent)
             throws IOException, URISyntaxException {
-        return runnerFor(stream, options, parent, new SubscriptionProvider());
+        return runnerFor(stream, options, parent, SubscriptionProvider.createForThisSystem());
     }
 
     private ClaudeAgentRunner runnerFor(String stream, Map<String, String> options, Map<String, String> parent,

@@ -16,6 +16,7 @@ import com.meterian.factory.events.EventsFile;
 import com.meterian.factory.events.FactoryVersion;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.github.Issue;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.process.ProcessGroupLauncher;
 import com.meterian.factory.provider.ApiKeyProvider;
 import com.meterian.factory.provider.Provider;
@@ -55,12 +56,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class MainTest {
 
     private static final DefinitionLookup BUILT_IN = DefinitionLookup.builtInOnly(BuiltInDefinition.load());
-    private static final String PROCESS_GROUP_PROGRAM = ProcessGroupLauncher.createForThisSystem().program();
 
     private static final String USAGE = "Usage: rossumworks run [--config <file> | --defaults] [--definition <folder>]\n"
             + "       rossumworks hash-password\n"
@@ -107,10 +110,16 @@ class MainTest {
     private Map<String, String> createEnvironmentWithAllCommands() throws IOException {
         Path binDirectory = Files.createDirectories(temporaryDirectory.resolve("bin"));
         for (String command : StartChecks.listRequiredCommands("claude")) {
-            Path file = Files.writeString(binDirectory.resolve(command), "#!/bin/sh\n");
-            assertThat(file.toFile().setExecutable(true)).isTrue();
+            writeFakeProgram(binDirectory, command);
         }
         return Map.of("PATH", binDirectory.toString(), "FACTORY_GITHUB_TOKEN", "test-token");
+    }
+
+    /** On Windows, the start check finds a program only with an extension of PATHEXT. */
+    private static void writeFakeProgram(Path binDirectory, String command) throws IOException {
+        String fileName = OperatingSystem.detect() == OperatingSystem.WINDOWS ? command + ".exe" : command;
+        Path file = Files.writeString(binDirectory.resolve(fileName), "#!/bin/sh\n");
+        assertThat(file.toFile().setExecutable(true)).isTrue();
     }
 
     @Test
@@ -378,11 +387,12 @@ class MainTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The factory does not use tmux and jq on Windows.")
     void refusesToStartWhenTmuxAndJqAreMissing() throws IOException {
         Path binDirectory = Files.createDirectories(temporaryDirectory.resolve("bin"));
-        for (String command : List.of("claude", "git", PROCESS_GROUP_PROGRAM, "kill")) {
-            Path file = Files.writeString(binDirectory.resolve(command), "#!/bin/sh\n");
-            assertThat(file.toFile().setExecutable(true)).isTrue();
+        String processGroupProgram = ProcessGroupLauncher.createForThisSystem().program();
+        for (String command : List.of("claude", "git", processGroupProgram, "kill")) {
+            writeFakeProgram(binDirectory, command);
         }
         Path configuration = writeConfiguration("claude");
 
@@ -395,16 +405,31 @@ class MainTest {
     }
 
     @Test
-    void findsTheMissingCommands() throws IOException {
+    void onWindowsTheFactoryNeedsClaudeGitAndSh() {
+        assertThat(StartChecks.listRequiredCommands("claude", OperatingSystem.WINDOWS))
+                .containsExactly("claude", "git", "sh");
+    }
+
+    @Test
+    void onLinuxTheFactoryNeedsTheProgramsOfTheProcessGroupAndOfTheLiveMode() {
+        assertThat(StartChecks.listRequiredCommands("claude", OperatingSystem.LINUX))
+                .containsExactly("claude", "git", "setsid", "kill", "tmux", "jq");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsRefusesToStartWhenShIsMissing() throws IOException {
         Path binDirectory = Files.createDirectories(temporaryDirectory.resolve("bin"));
-        Path tool = Files.writeString(binDirectory.resolve("tool"), "#!/bin/sh\n");
-        assertThat(tool.toFile().setExecutable(true)).isTrue();
-        Files.writeString(binDirectory.resolve("not-executable"), "text");
+        writeFakeProgram(binDirectory, "claude");
+        writeFakeProgram(binDirectory, "git");
+        Path configuration = writeConfiguration("claude");
 
-        List<String> missing = StartChecks.findMissingCommands(
-                List.of("tool", "not-executable", "absent", tool.toString(), "/no/such/tool"), binDirectory.toString());
+        int exitCode = runMain(new String[] {"run", "--config", configuration.toString()},
+                Map.of("PATH", binDirectory.toString()));
 
-        assertThat(missing).containsExactly("not-executable", "absent", "/no/such/tool");
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(errorText()).contains("The factory needs these commands on the PATH: sh");
+        assertThat(temporaryDirectory.resolve("gatekeeper.git")).doesNotExist();
     }
 
     @Test

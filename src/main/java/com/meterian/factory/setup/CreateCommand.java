@@ -9,6 +9,7 @@ import com.meterian.factory.git.GitException;
 import com.meterian.factory.github.GitHubClient;
 import com.meterian.factory.github.GitHubException;
 import com.meterian.factory.github.PullRequest;
+import com.meterian.factory.process.CommandLookup;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.FileAlreadyExistsException;
@@ -83,7 +84,7 @@ public final class CreateCommand {
     }
 
     private int create(CreateOptions options) throws SetupException, StartupException {
-        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(CLAUDE_PROGRAM), path());
+        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(CLAUDE_PROGRAM), commandLookup());
         String token = StartChecks.readToken(environment, ghToken);
         SetupQuestions questions = new SetupQuestions(console, environment, this::isOnPath, home);
         RepositoryName repository = questions.askRepository(options, OriginRemote.readRepository(currentFolder));
@@ -243,12 +244,12 @@ public final class CreateCommand {
         }
     }
 
-    private String path() {
-        return environment.getOrDefault("PATH", "");
+    private CommandLookup commandLookup() {
+        return CommandLookup.fromEnvironment(environment);
     }
 
     private boolean isOnPath(String program) {
-        return StartChecks.isExecutableCommand(program, path());
+        return commandLookup().isExecutable(program);
     }
 
     private static void verifyNoWorkerFile(Path configurationFile) throws SetupException {

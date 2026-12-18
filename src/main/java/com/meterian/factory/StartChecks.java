@@ -3,15 +3,14 @@ package com.meterian.factory;
 import com.meterian.factory.Main.StartupException;
 import com.meterian.factory.configuration.ProviderName;
 import com.meterian.factory.process.ChildEnvironment;
+import com.meterian.factory.process.CommandLookup;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.process.ProcessGroupLauncher;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,38 +47,27 @@ public final class StartChecks {
         }
     }
 
-    /** The commands that the factory runs. The program that starts a process group depends on the system. */
     public static List<String> listRequiredCommands(String claudeCommand) {
-        String processGroupProgram = ProcessGroupLauncher.createForThisSystem().program();
+        return listRequiredCommands(claudeCommand, OperatingSystem.detect());
+    }
+
+    /**
+     * The commands that the factory runs on the system. Windows has no live mode yet, and the sh of Git for
+     * Windows runs the build command. On Linux and macOS, the program that starts a process group differs.
+     */
+    public static List<String> listRequiredCommands(String claudeCommand, OperatingSystem operatingSystem) {
+        if (operatingSystem == OperatingSystem.WINDOWS) {
+            return List.of(claudeCommand, "git", "sh");
+        }
+        String processGroupProgram = new ProcessGroupLauncher(operatingSystem).program();
         return List.of(claudeCommand, "git", processGroupProgram, "kill", "tmux", "jq");
     }
 
-    public static void verifyCommandsOnPath(List<String> commands, String path) throws StartupException {
-        List<String> missing = findMissingCommands(commands, path);
+    public static void verifyCommandsOnPath(List<String> commands, CommandLookup lookup) throws StartupException {
+        List<String> missing = lookup.findMissing(commands);
         if (!missing.isEmpty()) {
             throw new StartupException("The factory needs these commands on the PATH: " + String.join(", ", missing));
         }
-    }
-
-    /** A command with a slash is a file path. Another command must be an executable file in a PATH folder. */
-    public static List<String> findMissingCommands(List<String> commands, String path) {
-        List<String> missing = new ArrayList<>();
-        for (String command : commands) {
-            if (!isExecutableCommand(command, path)) {
-                missing.add(command);
-            }
-        }
-        return missing;
-    }
-
-    public static boolean isExecutableCommand(String command, String path) {
-        if (command.contains("/")) {
-            return Files.isExecutable(Path.of(command));
-        }
-        return Arrays.stream(path.split(File.pathSeparator))
-                .filter(folder -> !folder.isBlank())
-                .map(folder -> Path.of(folder).resolve(command))
-                .anyMatch(file -> Files.isRegularFile(file) && Files.isExecutable(file));
     }
 
     public static String readToken(Map<String, String> environment, TokenSource ghToken) throws StartupException {

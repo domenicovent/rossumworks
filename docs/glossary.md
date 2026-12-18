@@ -31,7 +31,7 @@ When a new document needs a new term, add the term to this page first.
 | hidden entry | A file or a folder whose name starts with a dot, for example `.git`. The worker skips the hidden entries of the definition folder. |
 | live conversation | A conversation between you and the agent of an issue, through Remote Control. |
 | live files | The files of the live mode in the live folder of the machine. See [Live mode](live-mode.md). |
-| live mode | The mode where you talk to the agent in a live conversation. Only the subscription has it. See [Live mode](live-mode.md). |
+| live mode | The mode where you talk to the agent in a live conversation. Only the subscription has it, and only on Linux and macOS. See [Live mode](live-mode.md). |
 | local version | The version of a definition folder: `local:` and the SHA-256 hash of its content. See [Factory definition](factory-definition.md), section 17. |
 | log event | One line of the file `events.jsonl`. See [Events](events.md). |
 | merge gate | The action `merge-gate`. It merges the change, or waits for your approval. See [Factory definition](factory-definition.md). |

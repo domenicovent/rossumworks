@@ -25,7 +25,7 @@ public final class Providers {
     private static Provider createSubscriptionProvider(FactoryConfiguration configuration) throws StartupException {
         try {
             ApiKeyFiles.delete(configuration.workDirectory());
-            return new SubscriptionProvider();
+            return SubscriptionProvider.createForThisSystem();
         } catch (IOException exception) {
             throw new StartupException("The factory cannot delete the old API key files in "
                     + configuration.workDirectory().resolve(ApiKeyFiles.FOLDER_NAME) + ": " + exception.getMessage()
