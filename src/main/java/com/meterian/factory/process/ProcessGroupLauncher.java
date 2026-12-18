@@ -15,6 +15,8 @@ public final class ProcessGroupLauncher {
     private static final String LOCALE_VARIABLE = "LC_ALL";
     private static final String SAFE_LOCALE = "C";
     private static final String SAVED_LOCALE_VARIABLE = "FACTORY_SAVED_LC_ALL";
+    private static final String WINDOWS_NOT_SUPPORTED_MESSAGE =
+            "The factory cannot start a process group on Windows yet.";
     private static final String PERL_SCRIPT = """
             use POSIX qw(setsid);
             if (exists $ENV{FACTORY_SAVED_LC_ALL}) {
@@ -43,6 +45,7 @@ public final class ProcessGroupLauncher {
         return switch (operatingSystem) {
             case LINUX -> SETSID_PROGRAM;
             case MACOS -> PERL_PROGRAM;
+            case WINDOWS -> throw createWindowsNotSupportedException();
         };
     }
 
@@ -51,7 +54,12 @@ public final class ProcessGroupLauncher {
         return switch (operatingSystem) {
             case LINUX -> prepareWithSetsid(command, environment);
             case MACOS -> prepareWithPerl(command, environment);
+            case WINDOWS -> throw createWindowsNotSupportedException();
         };
+    }
+
+    private static UnsupportedOperationException createWindowsNotSupportedException() {
+        return new UnsupportedOperationException(WINDOWS_NOT_SUPPORTED_MESSAGE);
     }
 
     private static ProcessBuilder prepareWithSetsid(List<String> command, Map<String, String> environment) {
