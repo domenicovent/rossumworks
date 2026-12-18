@@ -112,7 +112,7 @@ public enum PageAction {
      * @param continueRequested true when the marker of Continue exists
      * @param rememberedLabels the labels that the page asked for on this issue, see {@link #findRememberedLabels}
      * @param viewerOnThisMachine true when the browser runs on the machine of the worker, see {@link ViewerLocation}
-     * @param liveModeAvailable false in API key mode: the live buttons are then never possible
+     * @param liveModeAvailable false in API key mode and on Windows: the live buttons are then never possible
      * @param inBlockTarget true when the state of the card is the block target of its definition
      */
     public boolean isPossible(IssueCard card, boolean continueRequested, Set<String> rememberedLabels,

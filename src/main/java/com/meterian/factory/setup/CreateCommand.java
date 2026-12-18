@@ -9,6 +9,7 @@ import com.meterian.factory.git.GitException;
 import com.meterian.factory.github.GitHubClient;
 import com.meterian.factory.github.GitHubException;
 import com.meterian.factory.github.PullRequest;
+import com.meterian.factory.process.CommandLookup;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.FileAlreadyExistsException;
@@ -83,9 +84,10 @@ public final class CreateCommand {
     }
 
     private int create(CreateOptions options) throws SetupException, StartupException {
-        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(CLAUDE_PROGRAM), path());
+        CommandLookup commandLookup = CommandLookup.createFromEnvironment(environment);
+        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(CLAUDE_PROGRAM), commandLookup);
         String token = StartChecks.readToken(environment, ghToken);
-        SetupQuestions questions = new SetupQuestions(console, environment, this::isOnPath, home);
+        SetupQuestions questions = new SetupQuestions(console, environment, commandLookup::isExecutable, home);
         RepositoryName repository = questions.askRepository(options, OriginRemote.readRepository(currentFolder));
         Path workDirectory = questions.askWorkDirectory(options, repository).toAbsolutePath();
         verifyNoWorkerFile(WorkerSettings.configurationFileIn(workDirectory));
@@ -241,14 +243,6 @@ public final class CreateCommand {
             output.println("Cannot copy the " + description + " to " + cache.directory() + ": "
                     + exception.getMessage());
         }
-    }
-
-    private String path() {
-        return environment.getOrDefault("PATH", "");
-    }
-
-    private boolean isOnPath(String program) {
-        return StartChecks.isExecutableCommand(program, path());
     }
 
     private static void verifyNoWorkerFile(Path configurationFile) throws SetupException {

@@ -14,6 +14,7 @@ import com.meterian.factory.configuration.ConfigurationException;
 import com.meterian.factory.configuration.ConfigurationLoader;
 import com.meterian.factory.configuration.ConfigurationReport;
 import com.meterian.factory.configuration.FactoryConfiguration;
+import com.meterian.factory.configuration.ProviderName;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.configuration.WebSettings;
 import com.meterian.factory.definition.BuiltInDefinition;
@@ -37,6 +38,7 @@ import com.meterian.factory.github.HttpGitHubClient;
 import com.meterian.factory.ownership.GitHubOwnershipGuard;
 import com.meterian.factory.ownership.LostIssues;
 import com.meterian.factory.ownership.OwnershipGuard;
+import com.meterian.factory.process.CommandLookup;
 import com.meterian.factory.provider.Provider;
 import com.meterian.factory.provider.Providers;
 import com.meterian.factory.provider.SubscriptionProvider;
@@ -130,7 +132,7 @@ public final class Main {
                        PhaseGuard guard, FactorySwitch factorySwitch, LostIssues lostIssues, WorkerEvents events) {
 
         static SharedState create(FactoryConfiguration configuration) throws StartupException {
-            return create(configuration, new SubscriptionProvider());
+            return create(configuration, SubscriptionProvider.createForThisSystem());
         }
 
         /** The budget of API key mode uses the time zone of this machine for its midnight. */
@@ -269,7 +271,7 @@ public final class Main {
             Optional<Path> definitionFolder = options.verifyDefinitionFolder();
             RetrySettings retries = readRetrySettings();
             StartChecks.verifyCredential(environment, configuration.claude().provider());
-            verifyCommands(configuration, environment.getOrDefault("PATH", ""));
+            verifyCommands(configuration, CommandLookup.createFromEnvironment(environment));
             Gatekeeper.ensure(configuration.gatekeeperDirectory().toAbsolutePath(), configuration.repository().sshUrl());
             String token = StartChecks.readToken(environment, ghToken);
             cloneRepositoryIfMissing(configuration, git);
@@ -356,8 +358,9 @@ public final class Main {
         }
     }
 
-    private static void verifyCommands(FactoryConfiguration configuration, String path) throws StartupException {
-        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(configuration.claude().command()), path);
+    private static void verifyCommands(FactoryConfiguration configuration, CommandLookup lookup)
+            throws StartupException {
+        StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(configuration.claude().command()), lookup);
     }
 
     static HttpClient createHttpClient() {
@@ -423,11 +426,17 @@ public final class Main {
         return EXIT_CREDENTIAL_MISMATCH;
     }
 
-    /** API key mode has no live mode: an interactive claude gets no answer with the key. */
+    /**
+     * API key mode has no live mode: an interactive claude gets no answer with the key. The subscription has no
+     * live mode on Windows yet.
+     */
     private static LiveSessions createLiveSessions(FactoryConfiguration configuration, Provider provider,
                                                    LiveFiles liveFiles) {
+        if (provider.name() == ProviderName.ANTHROPIC_API_KEY) {
+            return UnavailableLiveSessions.createForApiKey();
+        }
         if (!provider.hasLiveMode()) {
-            return new UnavailableLiveSessions();
+            return UnavailableLiveSessions.createForWindows();
         }
         return new TmuxLiveSessions(configuration.claude(), liveFiles, System.getenv(),
                 TmuxLiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.terminalCommand());

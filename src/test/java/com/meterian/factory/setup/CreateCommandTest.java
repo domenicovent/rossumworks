@@ -19,6 +19,7 @@ import com.meterian.factory.git.ProcessGit;
 import com.meterian.factory.github.GitHubClient;
 import com.meterian.factory.github.PullRequest;
 import com.meterian.factory.testing.FakeGitHubClient;
+import com.meterian.factory.testing.FakePrograms;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -375,12 +376,12 @@ class CreateCommandTest {
 
     @Test
     void aMissingProgramStopsTheCommand() throws IOException {
-        Files.delete(programs.resolve("tmux"));
+        Files.delete(programs.resolve(FakePrograms.createFileName("git")));
 
         int exitCode = runCreate(answering("", "", "", "", "", "y"));
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(errorText()).contains("The factory needs these commands on the PATH: tmux");
+        assertThat(errorText()).contains("The factory needs these commands on the PATH: git");
         assertThat(workDirectory()).doesNotExist();
     }
 
@@ -603,8 +604,7 @@ class CreateCommandTest {
     private Path createPrograms(List<String> names) throws IOException {
         Path folder = Files.createDirectories(temporaryDirectory.resolve("bin"));
         for (String name : names) {
-            Path program = Files.writeString(folder.resolve(name), "#!/bin/sh\n");
-            assertThat(program.toFile().setExecutable(true)).isTrue();
+            FakePrograms.write(folder, name);
         }
         return folder;
     }
