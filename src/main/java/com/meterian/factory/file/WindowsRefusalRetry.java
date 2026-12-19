@@ -9,11 +9,11 @@ import java.time.Duration;
 
 /**
  * Windows refuses to delete or to replace a file that another process holds open. A file operation then tries
- * again until the other process closes the file, for a short time only.
+ * again for a short time, because the other process can close the file.
  */
 final class WindowsRefusalRetry {
 
-    private static final Duration PAUSE = Duration.ofMillis(50);
+    private static final Duration PAUSE_BEFORE_THE_NEXT_TRY = Duration.ofMillis(50);
 
     /** A file operation that can fail with an IOException. */
     @FunctionalInterface
@@ -24,7 +24,7 @@ final class WindowsRefusalRetry {
     private WindowsRefusalRetry() {
     }
 
-    /** Runs the operation. On a refusal of Windows, it runs the operation again until the retry time ends. */
+    /** Runs the operation. On a refusal of Windows, it tries again until the retry time ends. */
     static void run(FileOperation operation, Duration retryTime) throws IOException {
         long deadline = System.nanoTime() + retryTime.toNanos();
         while (true) {
@@ -48,7 +48,7 @@ final class WindowsRefusalRetry {
 
     private static void pauseBeforeTheNextTry(FileSystemException refusal) throws InterruptedIOException {
         try {
-            Thread.sleep(PAUSE);
+            Thread.sleep(PAUSE_BEFORE_THE_NEXT_TRY);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             InterruptedIOException interruption = new InterruptedIOException(

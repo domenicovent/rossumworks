@@ -25,6 +25,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ProcessGitTest {
 
+    private static final String FILE_WITH_A_LONG_PATH =
+            "a".repeat(100) + "/" + "b".repeat(100) + "/" + "c".repeat(100) + "/deep.txt";
+
     @TempDir
     Path temporaryDirectory;
 
@@ -195,27 +198,25 @@ class ProcessGitTest {
 
     @Test
     void addWorktreeChecksOutAFileWithAPathLongerThanTheLimitOfWindows() throws IOException {
-        String deepFile = "a".repeat(100) + "/" + "b".repeat(100) + "/" + "c".repeat(100) + "/deep.txt";
-        commitAFileWithALongPath(deepFile);
+        commitTheFileWithALongPath();
         Path worktree = temporaryDirectory.resolve("worktree");
-        assertThat(worktree.resolve(deepFile).toString()).hasSizeGreaterThan(260);
+        assertThat(worktree.resolve(FILE_WITH_A_LONG_PATH).toString()).hasSizeGreaterThan(260);
 
         git.addWorktree(clone, worktree, "factory/issue-1", "main");
 
-        assertThat(worktree.resolve(deepFile)).hasContent("deep");
+        assertThat(worktree.resolve(FILE_WITH_A_LONG_PATH)).hasContent("deep");
         assertThat(git.hasUncommittedChanges(worktree)).isFalse();
     }
 
     @Test
     void cloneRepositoryChecksOutAFileWithAPathLongerThanTheLimitOfWindows() throws IOException {
-        String deepFile = "a".repeat(100) + "/" + "b".repeat(100) + "/" + "c".repeat(100) + "/deep.txt";
-        commitAFileWithALongPath(deepFile);
+        commitTheFileWithALongPath();
         run(clone, "push", "-q", "origin", "main");
         Path newClone = temporaryDirectory.resolve("new-clone");
 
         git.cloneRepository(temporaryDirectory.resolve("origin.git").toString(), newClone);
 
-        assertThat(newClone.resolve(deepFile)).hasContent("deep");
+        assertThat(newClone.resolve(FILE_WITH_A_LONG_PATH)).hasContent("deep");
         assertThat(git.hasUncommittedChanges(newClone)).isFalse();
     }
 
@@ -235,11 +236,12 @@ class ProcessGitTest {
         assertThat(git.hasUncommittedChanges(worktree)).isFalse();
     }
 
-    /** The setting is only on the command line, so the clone itself stays without it. */
-    private void commitAFileWithALongPath(String path) throws IOException {
-        Files.createDirectories(clone.resolve(path).getParent());
-        Files.writeString(clone.resolve(path), "deep\n");
-        run(clone, "-c", "core.longpaths=true", "add", path);
+    /** The core.longpaths setting is only on the command line, so the clone itself stays without it. */
+    private void commitTheFileWithALongPath() throws IOException {
+        Path file = clone.resolve(FILE_WITH_A_LONG_PATH);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "deep\n");
+        run(clone, "-c", "core.longpaths=true", "add", FILE_WITH_A_LONG_PATH);
         run(clone, "-c", "core.longpaths=true", "commit", "-q", "-m", "Deep file");
     }
 

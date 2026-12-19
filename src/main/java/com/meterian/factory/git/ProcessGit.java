@@ -82,7 +82,7 @@ public final class ProcessGit implements Git {
 
     /**
      * Git stops when Windows refuses to delete a file that another process holds open. On Windows, the worker
-     * then deletes the folder itself, with a short wait for each open file, and git forgets the worktree.
+     * then deletes the folder itself and tries again for each open file. Then git forgets the worktree.
      */
     @Override
     public void removeWorktree(Path clone, Path worktree) {
@@ -91,20 +91,21 @@ public final class ProcessGit implements Git {
         if (result.exitCode() == 0) {
             return;
         }
+        GitException gitFailure = createFailure(List.of(arguments), result);
         if (!OperatingSystem.isThisWindows()) {
-            throw createFailure(List.of(arguments), result);
+            throw gitFailure;
         }
-        deleteWorktreeFolder(worktree, createFailure(List.of(arguments), result));
-        pruneWorktrees(clone);
+        removeWorktreeFolderOnWindows(clone, worktree, gitFailure);
     }
 
-    private static void deleteWorktreeFolder(Path worktree, GitException gitFailure) {
+    private void removeWorktreeFolderOnWindows(Path clone, Path worktree, GitException gitFailure) {
         try {
             FolderRemoval.deleteRecursively(worktree);
         } catch (IOException exception) {
             gitFailure.addSuppressed(exception);
             throw gitFailure;
         }
+        pruneWorktrees(clone);
     }
 
     @Override
