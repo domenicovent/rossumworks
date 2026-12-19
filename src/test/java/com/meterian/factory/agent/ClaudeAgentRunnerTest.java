@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.meterian.factory.testing.TestTools;
 import com.meterian.factory.configuration.ClaudeSettings;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.provider.ApiKeyProvider;
 import com.meterian.factory.provider.Provider;
 import com.meterian.factory.provider.SubscriptionProvider;
@@ -17,20 +18,25 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ClaudeAgentRunnerTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(5);
 
-    private static final Provider API_KEY_PROVIDER = new ApiKeyProvider(
-            Path.of("/work/credentials/api-key-settings.json"), new BigDecimal("20"));
+    private static final Path API_KEY_SETTINGS_FILE = Path.of("/work/credentials/api-key-settings.json");
+
+    private static final Provider API_KEY_PROVIDER = new ApiKeyProvider(API_KEY_SETTINGS_FILE, new BigDecimal("20"));
 
     @TempDir
     Path directory;
@@ -156,6 +162,7 @@ class ClaudeAgentRunnerTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "On Windows, the absolute path gets a drive letter.")
     void aSessionFileInTheFolderOfTheWorktreeIsASavedSession() throws Exception {
         UUID sessionId = UUID.randomUUID();
         Path sessionFile = directory.resolve("projects/-work-issue-7/" + sessionId + ".jsonl");
@@ -163,6 +170,24 @@ class ClaudeAgentRunnerTest {
         Files.writeString(sessionFile, "{}\n");
 
         boolean isSaved = runnerFor("success.jsonl", "", "0").hasSavedSession(sessionId, Path.of("/work/issue_7"));
+
+        assertThat(isSaved).isTrue();
+    }
+
+    /** Claude Code names the folder from the real path, and it keeps the upper case of the drive letter. */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsFindsTheSavedSessionWithALowerCaseDriveLetter() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        String realWorktree = Files.createDirectories(directory.resolve("issue_7")).toRealPath().toString();
+        String folderName = realWorktree.replaceAll("[^A-Za-z0-9]", "-");
+        Path sessionFile = directory.resolve("projects/" + folderName + "/" + sessionId + ".jsonl");
+        Files.createDirectories(sessionFile.getParent());
+        Files.writeString(sessionFile, "{}\n");
+        Path worktreeWithLowerCaseDrive = Path.of(realWorktree.substring(0, 1).toLowerCase(Locale.ROOT)
+                + realWorktree.substring(1));
+
+        boolean isSaved = runnerFor("success.jsonl", "", "0").hasSavedSession(sessionId, worktreeWithLowerCaseDrive);
 
         assertThat(isSaved).isTrue();
     }
@@ -208,6 +233,23 @@ class ClaudeAgentRunnerTest {
         String environment = Files.readString(directory.resolve("environment.txt"));
         assertThat(environment).contains("PATH=")
                 .doesNotContain("ANTHROPIC_", "CLAUDE_CODE_USE_", "GH_TOKEN", "GITHUB_TOKEN");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsGivesTheProcessNoCredentialVariableWhateverTheCaseOfItsName() throws Exception {
+        Map<String, String> parent = new HashMap<>(System.getenv());
+        parent.putAll(Map.of("anthropic_api_key", "a", "Anthropic_Base_Url", "b", "claude_code_use_bedrock", "c",
+                "gh_token", "d", "Github_Token", "e", "factory_github_token", "f"));
+
+        runnerFor("success.jsonl", Map.of(), parent).runPhase(requestOf(7));
+
+        String environment = Files.readString(directory.resolve("environment.txt"));
+        assertThat(environment).containsIgnoringCase("PATH=")
+                .doesNotContainIgnoringCase("ANTHROPIC_")
+                .doesNotContainIgnoringCase("CLAUDE_CODE_USE_")
+                .doesNotContainIgnoringCase("GH_TOKEN")
+                .doesNotContainIgnoringCase("GITHUB_TOKEN");
     }
 
     @Test
@@ -267,7 +309,7 @@ class ClaudeAgentRunnerTest {
         runnerFor("api-key-helper.jsonl", Map.of(), parent, API_KEY_PROVIDER).runPhase(requestOf(7));
 
         assertThat(Files.readAllLines(directory.resolve("arguments.txt")))
-                .containsSubsequence("--settings", "/work/credentials/api-key-settings.json");
+                .containsSubsequence("--settings", API_KEY_SETTINGS_FILE.toString());
         assertThat(Files.readString(directory.resolve("environment.txt")))
                 .doesNotContain("ANTHROPIC_API_KEY", "from-the-shell");
     }
@@ -339,18 +381,34 @@ class ClaudeAgentRunnerTest {
             throws IOException, URISyntaxException {
         Path fake = Path.of(getClass().getResource("/fake-claude.sh").toURI());
         Path streamFile = Path.of(getClass().getResource("/stream/" + stream).toURI());
-        Path wrapper = directory.resolve("claude-" + UUID.randomUUID() + ".sh");
-        StringBuilder script = new StringBuilder("#!/bin/bash\n");
+        String wrapperName = "claude-" + UUID.randomUUID();
+        Path wrapper = directory.resolve(wrapperName + ".sh");
+        StringBuilder script = new StringBuilder("#!/bin/sh\n");
         Map<String, String> variables = new TreeMap<>(options);
-        variables.put("FAKE_CLAUDE_STREAM", streamFile.toString());
-        variables.put("FAKE_CLAUDE_ARGUMENTS", directory.resolve("arguments.txt").toString());
-        variables.put("FAKE_CLAUDE_ENVIRONMENT", directory.resolve("environment.txt").toString());
-        variables.put("FAKE_CLAUDE_PROMPT", directory.resolve("prompt.txt").toString());
-        variables.put("FAKE_CLAUDE_CHILD_PID_FILE", directory.resolve("child.pid").toString());
+        variables.put("FAKE_CLAUDE_STREAM", toShellPath(streamFile));
+        variables.put("FAKE_CLAUDE_ARGUMENTS", toShellPath(directory.resolve("arguments.txt")));
+        variables.put("FAKE_CLAUDE_ENVIRONMENT", toShellPath(directory.resolve("environment.txt")));
+        variables.put("FAKE_CLAUDE_PROMPT", toShellPath(directory.resolve("prompt.txt")));
+        variables.put("FAKE_CLAUDE_CHILD_PID_FILE", toShellPath(directory.resolve("child.pid")));
         variables.forEach((name, value) -> script.append("export ").append(name).append("='").append(value).append("'\n"));
-        script.append("exec '").append(fake).append("' \"$@\"\n");
+        script.append("exec sh '").append(toShellPath(fake)).append("' \"$@\"\n");
         Files.writeString(wrapper, script);
+        if (OperatingSystem.detect() == OperatingSystem.WINDOWS) {
+            return new ClaudeSettings(writeWindowsCommand(wrapperName, wrapper).toString(),
+                    ClaudeSettings.DEFAULT_DISALLOWED_TOOLS);
+        }
         Files.setPosixFilePermissions(wrapper, PosixFilePermissions.fromString("rwxr-xr-x"));
         return new ClaudeSettings(wrapper.toString(), ClaudeSettings.DEFAULT_DISALLOWED_TOOLS);
+    }
+
+    /** Windows cannot start an sh script directly, so a command file gives the script to the sh of Git for Windows. */
+    private Path writeWindowsCommand(String wrapperName, Path wrapper) throws IOException {
+        return Files.writeString(directory.resolve(wrapperName + ".cmd"),
+                "@sh \"" + toShellPath(wrapper) + "\" %*\r\n");
+    }
+
+    /** The sh of Git for Windows reads a path with forward slashes. */
+    private static String toShellPath(Path file) {
+        return file.toString().replace('\\', '/');
     }
 }

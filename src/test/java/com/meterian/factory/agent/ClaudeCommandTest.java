@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import com.meterian.factory.configuration.ClaudeSettings;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.testing.TestTools;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -79,6 +80,21 @@ class ClaudeCommandTest {
         parent.put("PATH", "/bin");
 
         assertThat(ClaudeCommand.environment(parent)).containsOnlyKeys("PATH");
+    }
+
+    @Test
+    void onWindowsRemovesTheVariablesWhateverTheCaseOfTheirNames() {
+        Map<String, String> parent = Map.of("gh_token", "a", "Github_Token", "b", "anthropic_api_key", "c",
+                "claude_code_use_vertex", "d", "ClaudeCode", "e", "Path", "C:\\Windows");
+
+        assertThat(ClaudeCommand.environment(parent, OperatingSystem.WINDOWS)).containsOnlyKeys("Path");
+    }
+
+    @Test
+    void onLinuxKeepsAVariableWithALowerCaseName() {
+        Map<String, String> parent = Map.of("gh_token", "a", "GH_TOKEN", "b");
+
+        assertThat(ClaudeCommand.environment(parent, OperatingSystem.LINUX)).containsOnlyKeys("gh_token");
     }
 
     @Test
