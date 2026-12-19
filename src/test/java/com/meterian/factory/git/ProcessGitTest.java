@@ -508,6 +508,17 @@ class ProcessGitTest {
         assertThat(run(clone, "worktree", "list")).doesNotContain("worktree");
     }
 
+    @Test
+    void removeWorktreeRefusesALockedWorktreeAndKeepsItsFiles() {
+        Path worktree = temporaryDirectory.resolve("worktree");
+        git.addWorktree(clone, worktree, "factory/issue-1", "main");
+        run(clone, "worktree", "lock", worktree.toString());
+
+        assertThatThrownBy(() -> git.removeWorktree(clone, worktree)).isInstanceOf(GitException.class);
+
+        assertThat(worktree.resolve("a.txt")).hasContent("first");
+    }
+
     private static void closeAfterOneSecond(SeekableByteChannel openFile) {
         try (openFile) {
             Thread.sleep(Duration.ofSeconds(1));

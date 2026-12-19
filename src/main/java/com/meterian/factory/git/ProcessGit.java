@@ -81,8 +81,9 @@ public final class ProcessGit implements Git {
     }
 
     /**
-     * Git stops when Windows refuses to delete a file that another process holds open. On Windows, the worker
-     * then deletes the folder itself and tries again for each open file. Then git forgets the worktree.
+     * Git stops when Windows refuses to delete a file that another process holds open. Git then forgets the
+     * worktree, but some files stay. On Windows, the worker then deletes the folder itself and tries again for
+     * each open file. A worktree that git still knows, for example a locked worktree, stays.
      */
     @Override
     public void removeWorktree(Path clone, Path worktree) {
@@ -92,10 +93,27 @@ public final class ProcessGit implements Git {
             return;
         }
         GitException gitFailure = createFailure(List.of(arguments), result);
-        if (!OperatingSystem.isThisWindows()) {
+        if (!OperatingSystem.isThisWindows() || isKnownWorktree(clone, worktree)) {
             throw gitFailure;
         }
         removeWorktreeFolderOnWindows(clone, worktree, gitFailure);
+    }
+
+    /** The list of git can give another form of the same path, for example a short name of Windows. */
+    private boolean isKnownWorktree(Path clone, Path worktree) {
+        String prefix = "worktree ";
+        return run(clone, "worktree", "list", "--porcelain").lines()
+                .filter(line -> line.startsWith(prefix))
+                .map(line -> Path.of(line.substring(prefix.length())))
+                .anyMatch(knownWorktree -> isSameFolder(knownWorktree, worktree));
+    }
+
+    private static boolean isSameFolder(Path first, Path second) {
+        try {
+            return Files.isSameFile(first, second);
+        } catch (IOException exception) {
+            return false;
+        }
     }
 
     private void removeWorktreeFolderOnWindows(Path clone, Path worktree, GitException gitFailure) {
