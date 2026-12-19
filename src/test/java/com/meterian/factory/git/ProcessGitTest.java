@@ -4,22 +4,29 @@ import static com.meterian.factory.testing.TemporaryRepository.commitFile;
 import static com.meterian.factory.testing.TemporaryRepository.createBare;
 import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
+import static com.meterian.factory.testing.TemporaryRepository.runWithEnvironment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.meterian.factory.file.FolderRemoval;
+import com.sun.nio.file.ExtendedOpenOption;
 import java.io.IOException;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ProcessGitTest {
+
+    private static final String FILE_WITH_A_LONG_PATH =
+            "a".repeat(100) + "/" + "b".repeat(100) + "/" + "c".repeat(100) + "/deep.txt";
 
     @TempDir
     Path temporaryDirectory;
@@ -45,7 +52,7 @@ class ProcessGitTest {
             assertThat(relativeDestination.toAbsolutePath().resolve("a.txt")).isRegularFile();
             assertThat(relativeDestination.toAbsolutePath().getParent().resolve("work")).doesNotExist();
         } finally {
-            deleteRecursively(relativeParent);
+            FolderRemoval.deleteRecursively(relativeParent);
         }
     }
 
@@ -187,6 +194,55 @@ class ProcessGitTest {
         git.addWorktree(clone, worktree, "factory/issue-1", "main");
 
         assertThat(run(worktree, "rev-parse", "HEAD")).isEqualTo(run(clone, "rev-parse", "main"));
+    }
+
+    @Test
+    void addWorktreeChecksOutAFileWithAPathLongerThanTheLimitOfWindows() throws IOException {
+        commitTheFileWithALongPath();
+        Path worktree = temporaryDirectory.resolve("worktree");
+        assertThat(worktree.resolve(FILE_WITH_A_LONG_PATH).toString()).hasSizeGreaterThan(260);
+
+        git.addWorktree(clone, worktree, "factory/issue-1", "main");
+
+        assertThat(worktree.resolve(FILE_WITH_A_LONG_PATH)).hasContent("deep");
+        assertThat(git.hasUncommittedChanges(worktree)).isFalse();
+    }
+
+    @Test
+    void cloneRepositoryChecksOutAFileWithAPathLongerThanTheLimitOfWindows() throws IOException {
+        commitTheFileWithALongPath();
+        run(clone, "push", "-q", "origin", "main");
+        Path newClone = temporaryDirectory.resolve("new-clone");
+
+        git.cloneRepository(temporaryDirectory.resolve("origin.git").toString(), newClone);
+
+        assertThat(newClone.resolve(FILE_WITH_A_LONG_PATH)).hasContent("deep");
+        assertThat(git.hasUncommittedChanges(newClone)).isFalse();
+    }
+
+    /** Git for Windows sets core.autocrlf true in its system configuration, and the git of the agent reads it. */
+    @Test
+    void aWorktreeShowsNoChangeAfterTheGitOfTheAgentWritesAFile() throws IOException {
+        Path worktree = temporaryDirectory.resolve("worktree");
+        git.addWorktree(clone, worktree, "factory/issue-1", "main");
+        Path configurationOfTheAgent = temporaryDirectory.resolve("agent.gitconfig");
+        Files.writeString(configurationOfTheAgent, "[core]\n\tautocrlf = true\n");
+        Files.delete(worktree.resolve("a.txt"));
+
+        runWithEnvironment(Map.of("GIT_CONFIG_GLOBAL", configurationOfTheAgent.toString()),
+                worktree, "checkout", "--", "a.txt");
+
+        assertThat(Files.readString(worktree.resolve("a.txt"))).isEqualTo("first\n");
+        assertThat(git.hasUncommittedChanges(worktree)).isFalse();
+    }
+
+    /** The core.longpaths setting is only on the command line, so the clone itself stays without it. */
+    private void commitTheFileWithALongPath() throws IOException {
+        Path file = clone.resolve(FILE_WITH_A_LONG_PATH);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "deep\n");
+        run(clone, "-c", "core.longpaths=true", "add", FILE_WITH_A_LONG_PATH);
+        run(clone, "-c", "core.longpaths=true", "commit", "-q", "-m", "Deep file");
     }
 
     @Test
@@ -429,11 +485,46 @@ class ProcessGitTest {
     void pruneWorktreesForgetsADeletedWorktree() throws IOException {
         Path worktree = temporaryDirectory.resolve("worktree");
         git.addWorktree(clone, worktree, "factory/issue-1", "main");
-        deleteRecursively(worktree);
+        FolderRemoval.deleteRecursively(worktree);
 
         git.pruneWorktrees(clone);
 
         assertThat(run(clone, "worktree", "list")).doesNotContain(worktree.toString());
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "Only Windows refuses to delete a file that is open.")
+    void removeWorktreeWaitsForAFileThatIsOpenForAShortTime() throws Exception {
+        Path worktree = temporaryDirectory.resolve("worktree");
+        git.addWorktree(clone, worktree, "factory/issue-1", "main");
+        SeekableByteChannel openFile = Files.newByteChannel(worktree.resolve("a.txt"),
+                ExtendedOpenOption.NOSHARE_DELETE);
+        Thread closer = Thread.ofVirtual().start(() -> closeAfterOneSecond(openFile));
+
+        git.removeWorktree(clone, worktree);
+
+        closer.join();
+        assertThat(worktree).doesNotExist();
+        assertThat(run(clone, "worktree", "list")).doesNotContain("worktree");
+    }
+
+    @Test
+    void removeWorktreeRefusesALockedWorktreeAndKeepsItsFiles() {
+        Path worktree = temporaryDirectory.resolve("worktree");
+        git.addWorktree(clone, worktree, "factory/issue-1", "main");
+        run(clone, "worktree", "lock", worktree.toString());
+
+        assertThatThrownBy(() -> git.removeWorktree(clone, worktree)).isInstanceOf(GitException.class);
+
+        assertThat(worktree.resolve("a.txt")).hasContent("first");
+    }
+
+    private static void closeAfterOneSecond(SeekableByteChannel openFile) {
+        try (openFile) {
+            Thread.sleep(Duration.ofSeconds(1));
+        } catch (IOException | InterruptedException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     @Test
@@ -549,13 +640,5 @@ class ProcessGitTest {
         run(clone, "checkout", "-q", "main");
         commitFile(clone, "a.txt", "main\n", "Main change");
         run(clone, "checkout", "-q", "feature");
-    }
-
-    private static void deleteRecursively(Path directory) throws IOException {
-        try (Stream<Path> paths = Files.walk(directory)) {
-            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(path);
-            }
-        }
     }
 }

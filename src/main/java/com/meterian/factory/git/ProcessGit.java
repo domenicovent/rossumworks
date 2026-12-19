@@ -1,5 +1,7 @@
 package com.meterian.factory.git;
 
+import com.meterian.factory.file.FolderRemoval;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.workflow.ScratchFolder;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +28,13 @@ public final class ProcessGit implements Git {
     private static final List<String> FIXED_IDENTITY = List.of(
             "-c", "user.name=rossumworks",
             "-c", "user.email=rossumworks@users.noreply.github.com");
+    /**
+     * Windows limits a path to 260 characters without core.longpaths. Git for Windows converts the line endings
+     * without core.autocrlf false, and the worker and the agent then see changes that nobody made.
+     */
+    private static final Map<String, String> CHECKOUT_SETTINGS = Map.of(
+            "core.longpaths", "true",
+            "core.autocrlf", "false");
     /** A fetch or a push that does not end in this time ends, so that a lost network never stops the worker. */
     static final Duration NETWORK_TIMEOUT = Duration.ofMinutes(5);
 
@@ -54,17 +63,67 @@ public final class ProcessGit implements Git {
     @Override
     public void cloneRepository(String url, Path directory) {
         Path absoluteDirectory = directory.toAbsolutePath();
-        runOverTheNetwork(absoluteDirectory.getParent(), "clone", url, absoluteDirectory.toString());
+        List<String> arguments = new ArrayList<>(List.of("clone"));
+        CHECKOUT_SETTINGS.forEach((name, value) -> arguments.addAll(List.of("-c", name + "=" + value)));
+        arguments.addAll(List.of(url, absoluteDirectory.toString()));
+        runOverTheNetwork(absoluteDirectory.getParent(), arguments.toArray(String[]::new));
     }
 
     @Override
     public void addWorktree(Path clone, Path worktree, String branch, String startPoint) {
+        writeCheckoutSettings(clone);
         run(clone, "worktree", "add", "-B", branch, worktree.toString(), startPoint);
     }
 
+    /** The settings go in the configuration of the clone, so that the git of the agent in a worktree uses them too. */
+    private void writeCheckoutSettings(Path clone) {
+        CHECKOUT_SETTINGS.forEach((name, value) -> run(clone, "config", name, value));
+    }
+
+    /**
+     * Git stops when Windows refuses to delete a file that another process holds open. Git then forgets the
+     * worktree, but some files stay. On Windows, the worker then deletes the folder itself and tries again for
+     * each open file. A worktree that git still knows, for example a locked worktree, stays.
+     */
     @Override
     public void removeWorktree(Path clone, Path worktree) {
-        run(clone, "worktree", "remove", "--force", worktree.toString());
+        String[] arguments = {"worktree", "remove", "--force", worktree.toString()};
+        GitProcess.Result result = execute(clone, arguments);
+        if (result.exitCode() == 0) {
+            return;
+        }
+        GitException gitFailure = createFailure(List.of(arguments), result);
+        if (!OperatingSystem.isThisWindows() || isKnownWorktree(clone, worktree)) {
+            throw gitFailure;
+        }
+        removeWorktreeFolderOnWindows(clone, worktree, gitFailure);
+    }
+
+    /** The list of git can give another form of the same path, for example a short name of Windows. */
+    private boolean isKnownWorktree(Path clone, Path worktree) {
+        String prefix = "worktree ";
+        return run(clone, "worktree", "list", "--porcelain").lines()
+                .filter(line -> line.startsWith(prefix))
+                .map(line -> Path.of(line.substring(prefix.length())))
+                .anyMatch(knownWorktree -> isSameFolder(knownWorktree, worktree));
+    }
+
+    private static boolean isSameFolder(Path first, Path second) {
+        try {
+            return Files.isSameFile(first, second);
+        } catch (IOException exception) {
+            return false;
+        }
+    }
+
+    private void removeWorktreeFolderOnWindows(Path clone, Path worktree, GitException gitFailure) {
+        try {
+            FolderRemoval.deleteRecursively(worktree);
+        } catch (IOException exception) {
+            gitFailure.addSuppressed(exception);
+            throw gitFailure;
+        }
+        pruneWorktrees(clone);
     }
 
     @Override

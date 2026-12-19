@@ -1,6 +1,7 @@
 package com.meterian.factory.setup;
 
 import com.meterian.factory.configuration.RepositoryName;
+import com.meterian.factory.file.FolderRemoval;
 import com.meterian.factory.git.Gatekeeper;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.git.GitException;
@@ -12,11 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /** Reads the repository, and publishes the default .factory on the branch factory/setup through the gatekeeper. */
 public final class RepositorySetup {
@@ -162,8 +161,8 @@ public final class RepositorySetup {
     }
 
     private static void deleteFolder(Path folder) {
-        try (Stream<Path> paths = Files.walk(folder)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+        try {
+            FolderRemoval.deleteRecursively(folder);
         } catch (IOException exception) {
             throw new GitException("Cannot delete the folder " + folder, exception);
         }
