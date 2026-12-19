@@ -33,8 +33,9 @@ conversation waits in "Waits for you", as with an API key.
 
 On Windows, the private folders and the private files of the worker get an ACL with only your account, in
 place of the mode `0700` or `0600`. When the worker or `create` creates a work folder, or the worker creates a
-live folder, the folder gets this ACL. The files in the folder, for example `worker.yaml`, get the same ACL. This is also true outside your user profile, for example on `D:\`. A work folder that exists must
-belong to you, and only your account, SYSTEM, and Administrators can open it. Other accounts must not be able to
+live folder, the folder gets this ACL. The new files in such a folder, for example `worker.yaml`, get the same
+ACL. This is also true outside your user profile, for example on `D:\`. A work folder that exists must belong
+to you, and only your account, SYSTEM, and Administrators can open it. Other accounts must not be able to
 delete, rename, or take the folders above the live folder.
 
 ## Install the factory
@@ -63,13 +64,20 @@ reason.
 
 ### Install the factory on Windows
 
-On Windows, you use the jar, because Windows has no native program. Do the steps of the list above, with these
-changes:
+On Windows, you use the jar, because Windows has no native program. The releases of `MeterianHQ/rossumworks`
+do not have the support of Windows yet. Thus build the jar from the branch `windows` of this repository with
+`./mvnw package -DskipTests`. The jar is `target/rossumworks-$VERSION.jar`.
 
-1. Do steps 1 to 4 in PowerShell or in Git Bash.
-2. Run `create` with the jar, for example `java -jar $HOME\Downloads\rossumworks-$VERSION.jar create`.
-3. Answer the questions, and confirm with `y`. `create` opens the pull request `factory/setup`. Merge it.
-4. Run the command that `create` shows, for example `java -jar $HOME\Downloads\rossumworks-$VERSION.jar run`.
+Do these steps in PowerShell or in Git Bash. A path with `/`, for example `$HOME/Downloads`, works in the two
+shells.
+
+1. Do steps 1 and 2 of the list above.
+2. Go to the folder of the clone of your repository.
+3. Run `create` with the jar, for example `java -jar $HOME/Downloads/rossumworks-$VERSION.jar create`.
+4. Answer the questions.
+5. Check the summary that `create` shows, and type `y` to confirm.
+6. `create` opens the pull request `factory/setup` on your repository. Merge it.
+7. Run the command that `create` shows, for example `java -jar $HOME/Downloads/rossumworks-$VERSION.jar run`.
 
 `create` does not show `.factory/run.sh` on Windows, because the script starts the worker only on Linux and
 macOS. The commit of `create` gives `.factory/run.sh` the mode `100755` in git, also on Windows. Thus the

@@ -114,8 +114,9 @@ class CreateCommandTest {
     void theWorkerFileHasOnlyTheOwnerOnWindows() throws IOException {
         pushToMain("package.json", "{}\n");
 
-        runCreate(answering("", "", "", "", "", "y"));
+        int exitCode = runCreate(answering("", "", "", "", "", "y"));
 
+        assertThat(exitCode).isEqualTo(0);
         assertThat(FilePermissions.matches(workerFile(), "rw-------")).isTrue();
     }
 
@@ -355,6 +356,7 @@ class CreateCommandTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "On Windows, the worker starts with the jar.")
     void anotherWorkFolderGivesTheStartCommandWithTheOptionConfig() {
         pushToMain("package.json", "{}\n");
         Path otherWorkDirectory = temporaryDirectory.resolve("other-work");
@@ -362,8 +364,21 @@ class CreateCommandTest {
         int exitCode = runCreate(answering("", otherWorkDirectory.toString(), "", "", "", "y"));
 
         assertThat(exitCode).isEqualTo(0);
-        assertThat(outputText()).contains(DEFAULT_START_LINE + System.lineSeparator())
-                .contains(" --config " + otherWorkDirectory.resolve("worker.yaml") + System.lineSeparator());
+        assertThat(outputText()).contains(DEFAULT_START_LINE + System.lineSeparator()
+                + "  .factory/run.sh --config " + otherWorkDirectory.resolve("worker.yaml"));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void anotherWorkFolderGivesTheStartCommandWithTheJarAndTheOptionConfigOnWindows() {
+        pushToMain("package.json", "{}\n");
+        Path otherWorkDirectory = temporaryDirectory.resolve("other-work");
+
+        int exitCode = runCreate(answering("", otherWorkDirectory.toString(), "", "", "", "y"));
+
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(outputText()).contains(DEFAULT_START_LINE + System.lineSeparator()
+                + "  java -jar rossumworks.jar run --config " + otherWorkDirectory.resolve("worker.yaml"));
     }
 
     @Test

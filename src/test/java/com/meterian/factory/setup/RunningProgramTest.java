@@ -11,10 +11,10 @@ import org.junit.jupiter.api.condition.OS;
 class RunningProgramTest {
 
     private static final Path HOME = Path.of("/home/user");
-    private static final String UNIX_PATHS = "On Windows, a path has a drive letter and backslashes.";
+    private static final String WINDOWS_PATHS_DIFFER = "On Windows, a path has a drive letter and backslashes.";
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_PATHS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = WINDOWS_PATHS_DIFFER)
     void aJarStartsWithJava() {
         RunningProgram jar = new RunningProgram(Path.of("/opt/rossumworks-0.6.0.jar"), RunningProgram.Kind.JAR);
 
@@ -34,7 +34,7 @@ class RunningProgramTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_PATHS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = WINDOWS_PATHS_DIFFER)
     void aNativeProgramStartsWithItsPath() {
         RunningProgram program = new RunningProgram(Path.of("/opt/rossumworks-0.6.0-linux-x64"),
                 RunningProgram.Kind.NATIVE);

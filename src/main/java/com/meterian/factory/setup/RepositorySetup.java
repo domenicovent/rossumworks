@@ -106,7 +106,7 @@ public final class RepositorySetup {
         try {
             FilePermissions.createPrivateDirectories(workFolder);
         } catch (IOException exception) {
-            throw new SetupException("Cannot create the folder of the clone: " + exception.getMessage());
+            throw new SetupException("Cannot create the work folder: " + exception.getMessage());
         }
     }
 
@@ -186,7 +186,10 @@ public final class RepositorySetup {
         }
     }
 
-    /** The mode in git lets a factory on Linux or macOS run the script, also after a commit on Windows. */
+    /**
+     * The mode in git lets a factory on Linux or macOS run the script, also after a commit on Windows. On Linux
+     * and macOS, writeFiles also gives the file its mode, because there git add -A copies the mode of the file.
+     */
     private void markShellScriptsExecutable(Path worktree, Map<String, String> files) {
         files.keySet().stream()
                 .filter(RepositorySetup::isShellScript)

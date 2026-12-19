@@ -36,6 +36,7 @@ import com.meterian.factory.web.login.PasswordHash;
 import com.meterian.factory.web.login.PasswordLogin;
 import com.meterian.factory.workflow.RetrySettings;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.lang.reflect.Proxy;
@@ -852,7 +853,8 @@ class MainTest {
                 Optional.of(DEFAULT_MODE_REPOSITORY), new ArrayList<>(), new ArrayList<>());
 
         assertThat(exitCode).isEqualTo(Main.EXIT_FAILURE);
-        assertThat(errorText()).contains("/.rossumworks/octocat-hello-world/worker.yaml does not exist. Run ")
+        Path workerFile = Path.of(".rossumworks", "octocat-hello-world", "worker.yaml");
+        assertThat(errorText()).contains(File.separator + workerFile + " does not exist. Run ")
                 .contains(" create in this folder.");
     }
 
