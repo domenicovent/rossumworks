@@ -16,11 +16,16 @@ public final class ChildEnvironment {
 
     /** Removes, in place, each variable that has a credential prefix. */
     public static void removeAnthropicCredentials(Map<String, String> environment) {
-        environment.keySet().removeIf(ChildEnvironment::hasCredentialPrefix);
+        removeAnthropicCredentials(environment, OperatingSystem.detect());
+    }
+
+    static void removeAnthropicCredentials(Map<String, String> environment, OperatingSystem operatingSystem) {
+        environment.keySet().removeIf(name -> hasCredentialPrefix(name, operatingSystem));
     }
 
     /** True when the name starts with a credential prefix. */
-    public static boolean hasCredentialPrefix(String name) {
-        return CREDENTIAL_PREFIXES.stream().anyMatch(name::startsWith);
+    public static boolean hasCredentialPrefix(String name, OperatingSystem operatingSystem) {
+        String comparableName = EnvironmentVariableName.toComparableForm(name, operatingSystem);
+        return CREDENTIAL_PREFIXES.stream().anyMatch(comparableName::startsWith);
     }
 }

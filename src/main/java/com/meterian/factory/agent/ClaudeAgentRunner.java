@@ -92,7 +92,7 @@ public final class ClaudeAgentRunner implements AgentRunner {
     private Process startProcess(PhaseRequest request) throws AgentException {
         List<String> command = ClaudeCommand.arguments(settings, request, provider.phaseArguments());
         ProcessBuilder builder = processGroupLauncher.prepare(command, ClaudeCommand.environment(parentEnvironment));
-        builder.directory(request.workingDirectory().toFile());
+        builder.directory(ClaudeSessionFile.toCanonicalForm(request.workingDirectory()).toFile());
         builder.redirectInput(ProcessBuilder.Redirect.PIPE);
         try {
             Process process = processGroupLauncher.start(builder);

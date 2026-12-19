@@ -21,6 +21,28 @@ class ChildEnvironmentTest {
     }
 
     @Test
+    void onWindowsRemovesTheAnthropicCredentialsWhateverTheCaseOfTheirNames() {
+        Map<String, String> environment = new HashMap<>(Map.of(
+                "anthropic_api_key", "secret",
+                "Anthropic_Base_Url", "https://example.com",
+                "claude_code_use_bedrock", "1",
+                "Path", "C:\\Windows"));
+
+        ChildEnvironment.removeAnthropicCredentials(environment, OperatingSystem.WINDOWS);
+
+        assertThat(environment).containsOnlyKeys("Path");
+    }
+
+    @Test
+    void onLinuxKeepsAVariableWithALowerCaseName() {
+        Map<String, String> environment = new HashMap<>(Map.of("anthropic_api_key", "a", "ANTHROPIC_API_KEY", "b"));
+
+        ChildEnvironment.removeAnthropicCredentials(environment, OperatingSystem.LINUX);
+
+        assertThat(environment).containsOnlyKeys("anthropic_api_key");
+    }
+
+    @Test
     void keepsTheOtherVariables() {
         Map<String, String> environment = new HashMap<>(Map.of(
                 "PATH", "/usr/bin",

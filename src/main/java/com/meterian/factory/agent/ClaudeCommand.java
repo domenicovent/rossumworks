@@ -2,6 +2,8 @@ package com.meterian.factory.agent;
 
 import com.meterian.factory.configuration.ClaudeSettings;
 import com.meterian.factory.process.ChildEnvironment;
+import com.meterian.factory.process.EnvironmentVariableName;
+import com.meterian.factory.process.OperatingSystem;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,13 +68,18 @@ public final class ClaudeCommand {
     }
 
     public static Map<String, String> environment(Map<String, String> parent) {
+        return environment(parent, OperatingSystem.detect());
+    }
+
+    static Map<String, String> environment(Map<String, String> parent, OperatingSystem operatingSystem) {
         Map<String, String> environment = new LinkedHashMap<>(parent);
-        environment.keySet().removeIf(ClaudeCommand::isRemoved);
+        environment.keySet().removeIf(name -> isRemoved(name, operatingSystem));
         return environment;
     }
 
-    private static boolean isRemoved(String name) {
-        return REMOVED_NAMES.contains(name) || PARENT_SESSION_NAMES.contains(name)
-                || ChildEnvironment.hasCredentialPrefix(name);
+    private static boolean isRemoved(String name, OperatingSystem operatingSystem) {
+        String comparableName = EnvironmentVariableName.toComparableForm(name, operatingSystem);
+        return REMOVED_NAMES.contains(comparableName) || PARENT_SESSION_NAMES.contains(comparableName)
+                || ChildEnvironment.hasCredentialPrefix(name, operatingSystem);
     }
 }
