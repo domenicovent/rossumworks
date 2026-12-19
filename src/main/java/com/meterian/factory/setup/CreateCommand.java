@@ -10,6 +10,7 @@ import com.meterian.factory.github.GitHubClient;
 import com.meterian.factory.github.GitHubException;
 import com.meterian.factory.github.PullRequest;
 import com.meterian.factory.process.CommandLookup;
+import com.meterian.factory.process.OperatingSystem;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.FileAlreadyExistsException;
@@ -333,13 +334,19 @@ public final class CreateCommand {
         showStartCommand(settings, pullRequest.isPresent());
     }
 
-    /** After the merge, the run script of .factory starts the latest release. Without a PR, the running program. */
+    /**
+     * After the merge, the run script of .factory starts the latest release. Without a PR, the running program.
+     * The releases have no program for Windows, so on Windows the running program starts the worker.
+     */
     private void showStartCommand(WorkerSettings settings, boolean pullRequestAddsRunScript) {
-        String program = pullRequestAddsRunScript ? RUN_SCRIPT : findStartCommand() + " run";
+        boolean usesRunScript = pullRequestAddsRunScript && !OperatingSystem.isThisWindows();
+        String program = usesRunScript ? RUN_SCRIPT : findStartCommand() + " run";
         output.println("Start the worker with this command, in a clone of " + settings.repository().fullName() + ":");
         output.println("  " + program + findConfigurationOption(settings));
-        if (pullRequestAddsRunScript) {
+        if (usesRunScript) {
             output.println("The script comes with the merge of the pull request. It runs the latest release.");
+        } else if (pullRequestAddsRunScript) {
+            output.println("The script " + RUN_SCRIPT + " starts the worker only on Linux and macOS.");
         }
     }
 
