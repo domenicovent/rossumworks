@@ -14,9 +14,9 @@ import java.lang.invoke.VarHandle;
 
 /**
  * A Job Object of Windows with the limit "kill on job close". Windows ends all the processes of the job when the
- * job ends, and also when the last handle to the job closes, for example when the worker stops. A child of a
- * process in the job is also in the job. Only the Windows path uses this class, because it calls the Windows API
- * with the FFM API.
+ * job ends. It also ends them when the last handle to the job closes, for example when the worker stops. A child
+ * of a process in the job is also in the job. Only the Windows path uses this class, because it calls the Windows
+ * API with the FFM API.
  */
 final class WindowsJobObject implements AutoCloseable {
 
@@ -24,8 +24,9 @@ final class WindowsJobObject implements AutoCloseable {
     private static final int JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
     private static final int PROCESS_TERMINATE = 0x0001;
     private static final int PROCESS_SET_QUOTA = 0x0100;
-    private static final int FALSE = 0;
-    private static final int EXIT_CODE_OF_A_STOP = 1;
+    private static final int DO_NOT_INHERIT_HANDLE = 0;
+    private static final int FAILURE = 0;
+    private static final int EXIT_CODE_OF_A_TERMINATION = 1;
     private static final String LAST_ERROR = "GetLastError";
 
     private static final Linker LINKER = Linker.nativeLinker();
@@ -90,7 +91,7 @@ final class WindowsJobObject implements AutoCloseable {
             }
             WindowsJobObject job = new WindowsJobObject(jobHandle);
             try {
-                job.setKillOnJobClose(arena);
+                job.setKillOnJobClose(arena, callState);
             } catch (IOException exception) {
                 job.close();
                 throw exception;
@@ -104,7 +105,7 @@ final class WindowsJobObject implements AutoCloseable {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment callState = arena.allocate(CALL_STATE);
             MemorySegment processHandle = (MemorySegment) invoke(OPEN_PROCESS, callState,
-                    PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, (int) processId);
+                    PROCESS_SET_QUOTA | PROCESS_TERMINATE, DO_NOT_INHERIT_HANDLE, (int) processId);
             if (processHandle.equals(MemorySegment.NULL)) {
                 throw createFailure("OpenProcess", callState);
             }
@@ -121,7 +122,7 @@ final class WindowsJobObject implements AutoCloseable {
     void terminate() throws IOException {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment callState = arena.allocate(CALL_STATE);
-            int result = (int) invoke(TERMINATE_JOB_OBJECT, callState, jobHandle, EXIT_CODE_OF_A_STOP);
+            int result = (int) invoke(TERMINATE_JOB_OBJECT, callState, jobHandle, EXIT_CODE_OF_A_TERMINATION);
             verifySuccess(result, "TerminateJobObject", callState);
         }
     }
@@ -132,8 +133,7 @@ final class WindowsJobObject implements AutoCloseable {
         closeHandle(jobHandle);
     }
 
-    private void setKillOnJobClose(Arena arena) throws IOException {
-        MemorySegment callState = arena.allocate(CALL_STATE);
+    private void setKillOnJobClose(Arena arena, MemorySegment callState) throws IOException {
         MemorySegment information = arena.allocate(EXTENDED_LIMIT_INFORMATION);
         LIMIT_FLAGS.set(information, 0L, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE);
         int result = (int) invoke(SET_INFORMATION_JOB_OBJECT, callState, jobHandle,
@@ -141,7 +141,7 @@ final class WindowsJobObject implements AutoCloseable {
         verifySuccess(result, "SetInformationJobObject", callState);
     }
 
-    /** A handle that does not close is not a reason to stop the work, so the result of CloseHandle is ignored. */
+    /** A handle that does not close is not a reason to stop the work, so closeHandle ignores the result. */
     private static void closeHandle(MemorySegment handle) {
         try (Arena arena = Arena.ofConfined()) {
             invoke(CLOSE_HANDLE, arena.allocate(CALL_STATE), handle);
@@ -149,7 +149,7 @@ final class WindowsJobObject implements AutoCloseable {
     }
 
     private static void verifySuccess(int result, String functionName, MemorySegment callState) throws IOException {
-        if (result == FALSE) {
+        if (result == FAILURE) {
             throw createFailure(functionName, callState);
         }
     }

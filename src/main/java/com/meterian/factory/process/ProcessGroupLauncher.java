@@ -63,7 +63,10 @@ public final class ProcessGroupLauncher {
         };
     }
 
-    /** Starts the process that prepare gives. On Windows, the process joins a new Job Object. */
+    /**
+     * Starts the process that prepare gives. On Windows, the process joins a new Job Object. Each process that start
+     * gives needs a call of ProcessGroup.terminate, also after a normal exit, because that call releases the job.
+     */
     public Process start(ProcessBuilder builder) throws IOException {
         if (operatingSystem == OperatingSystem.WINDOWS) {
             return WindowsProcessTree.start(builder);

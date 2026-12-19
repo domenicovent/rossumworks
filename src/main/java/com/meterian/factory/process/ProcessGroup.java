@@ -66,7 +66,7 @@ public final class ProcessGroup {
         signal("-STOP", processIds);
     }
 
-    private static void waitForExit(Process process) {
+    static void waitForExit(Process process) {
         try {
             process.waitFor(GRACE.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
