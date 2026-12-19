@@ -174,7 +174,10 @@ class ClaudeAgentRunnerTest {
         assertThat(isSaved).isTrue();
     }
 
-    /** Claude Code names the folder from the real path, and it keeps the upper case of the drive letter. */
+    /**
+     * Claude Code names the folder from the real path, and it keeps the upper case of the drive letter. NTFS
+     * compares names without case, so ClaudeSessionFileTest compares the folder name as text.
+     */
     @Test
     @EnabledOnOs(OS.WINDOWS)
     void onWindowsFindsTheSavedSessionWithALowerCaseDriveLetter() throws Exception {
