@@ -2,9 +2,9 @@ name: Autofix
 
 on:
   workflow_dispatch:
-  schedule:
+  #schedule:
     # Each day at 07:00. On Monday this is one hour after the scan.
-    - cron: "0 7 * * *"
+    #- cron: "0 7 * * *"
 
 permissions:
   contents: write
