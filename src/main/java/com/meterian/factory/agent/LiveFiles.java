@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.meterian.factory.file.AtomicFileWriter;
+import com.meterian.factory.file.FilePermissions;
 import com.meterian.factory.file.PrivateFolderRule;
 import com.meterian.factory.file.PrivateFolderRule.ProcessIdentity;
+import com.meterian.factory.process.OperatingSystem;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -14,7 +16,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -27,7 +28,6 @@ public final class LiveFiles {
     private static final String FILE_PERMISSIONS = "rw-r--r--";
     private static final String EXECUTABLE_PERMISSIONS = "rwxr-xr-x";
     private static final String PRIVATE_FILE_PERMISSIONS = "rw-------";
-    private static final String PRIVATE_DIRECTORY_PERMISSIONS = "rwx------";
     private static final String PRIVATE_EXECUTABLE_PERMISSIONS = "rwx------";
 
     private final Path liveDirectory;
@@ -51,11 +51,11 @@ public final class LiveFiles {
                         "The live folder " + liveDirectory + " is a symbolic link. Use a real folder.");
             }
             verifyParentsArePrivate();
-            if (Files.exists(liveDirectory, LinkOption.NOFOLLOW_LINKS)) {
-                verifyLiveDirectoryIsPrivate();
-            } else {
-                createPrivateDirectories(liveDirectory);
+            if (!Files.exists(liveDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                FilePermissions.createPrivateDirectories(liveDirectory);
+                verifyParentsArePrivate();
             }
+            verifyLiveDirectoryIsPrivate();
         } catch (IOException exception) {
             throw new UncheckedIOException("Cannot prepare the live folder " + liveDirectory, exception);
         }
@@ -63,15 +63,30 @@ public final class LiveFiles {
 
     /** Another user must not rename or replace the live folder, or a folder above it. A link is judged by its target. */
     private void verifyParentsArePrivate() throws IOException {
-        ProcessIdentity identity = ProcessIdentity.current();
         for (Path parent = findNearestExistingParent().toRealPath(); parent != null; parent = parent.getParent()) {
-            int mode = PrivateFolderRule.readMode(parent);
-            int ownerId = (Integer) Files.getAttribute(parent, "unix:uid", LinkOption.NOFOLLOW_LINKS);
-            int groupId = (Integer) Files.getAttribute(parent, "unix:gid", LinkOption.NOFOLLOW_LINKS);
-            String groupName = PrivateFolderRule.readGroupName(parent);
-            if (!PrivateFolderRule.isSafe(mode, ownerId, groupId, groupName, identity)) {
-                throw new IllegalStateException(describeUnsafeParent(parent, mode, groupName));
+            if (OperatingSystem.isThisWindows()) {
+                verifyParentIsProtectedOnWindows(parent);
+            } else {
+                verifyParentIsSafeOnPosix(parent);
             }
+        }
+    }
+
+    private static void verifyParentIsSafeOnPosix(Path parent) throws IOException {
+        int mode = PrivateFolderRule.readMode(parent);
+        int ownerId = (Integer) Files.getAttribute(parent, "unix:uid", LinkOption.NOFOLLOW_LINKS);
+        int groupId = (Integer) Files.getAttribute(parent, "unix:gid", LinkOption.NOFOLLOW_LINKS);
+        String groupName = PrivateFolderRule.readGroupName(parent);
+        if (!PrivateFolderRule.isSafe(mode, ownerId, groupId, groupName, ProcessIdentity.current())) {
+            throw new IllegalStateException(describeUnsafeParent(parent, mode, groupName));
+        }
+    }
+
+    private static void verifyParentIsProtectedOnWindows(Path parent) throws IOException {
+        if (!PrivateFolderRule.isProtectedFromOtherAccountsOnWindows(parent)) {
+            throw new IllegalStateException("Other accounts can change the folder " + parent
+                    + ", or another account owns it. Remove from the other accounts the permissions Delete,"
+                    + " Change permissions, and Take ownership. Or choose a live-directory in a private folder.");
         }
     }
 
@@ -90,7 +105,15 @@ public final class LiveFiles {
     }
 
     private void verifyLiveDirectoryIsPrivate() throws IOException {
-        if (isWritableByGroupOrOthers(liveDirectory) || !isOwnedByCurrentUser(liveDirectory)) {
+        if (OperatingSystem.isThisWindows()) {
+            if (!PrivateFolderRule.isPrivate(liveDirectory)) {
+                throw new IllegalStateException("The live folder " + liveDirectory + " does not belong to the"
+                        + " current user, or other accounts can open it. Give the folder an ACL with only the"
+                        + " current user, SYSTEM, and Administrators.");
+            }
+            return;
+        }
+        if (isWritableByGroupOrOthers(liveDirectory) || !PrivateFolderRule.isOwnedByCurrentUser(liveDirectory)) {
             throw new IllegalStateException("The live folder " + liveDirectory + " must belong to the current user"
                     + " and must not be writable by the group or by others. Run: chmod 700 " + liveDirectory);
         }
@@ -100,21 +123,6 @@ public final class LiveFiles {
         return Files.getPosixFilePermissions(directory, LinkOption.NOFOLLOW_LINKS).stream()
                 .anyMatch(permission -> permission == PosixFilePermission.GROUP_WRITE
                         || permission == PosixFilePermission.OTHERS_WRITE);
-    }
-
-    private static boolean isOwnedByCurrentUser(Path directory) throws IOException {
-        return Files.getAttribute(directory, "unix:uid", LinkOption.NOFOLLOW_LINKS)
-                .equals(ProcessIdentity.current().userId());
-    }
-
-    /** Each folder that does not exist yet gets the mode 0700, also the parents. */
-    private static void createPrivateDirectories(Path directory) throws IOException {
-        Path parent = directory.getParent();
-        if (parent != null && !Files.exists(parent)) {
-            createPrivateDirectories(parent);
-        }
-        Files.createDirectory(directory, PosixFilePermissions.asFileAttribute(
-                PosixFilePermissions.fromString(PRIVATE_DIRECTORY_PERMISSIONS)));
     }
 
     public Path pluginDirectory() {

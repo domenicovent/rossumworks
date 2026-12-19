@@ -5,21 +5,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meterian.factory.file.TestWindowsAcl;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class LiveFilesTest {
 
     private static final int ISSUE_NUMBER = 7;
+    private static final String NO_LIVE_MODE_ON_WINDOWS = "Windows has no live mode yet, and the hook needs jq.";
 
     @TempDir
     Path temporaryDirectory;
@@ -58,6 +63,52 @@ class LiveFilesTest {
 
         assertThat(permissionsOf(temporaryDirectory.resolve("parent"))).isEqualTo("rwx------");
         assertThat(permissionsOf(temporaryDirectory.resolve("parent/child/live"))).isEqualTo("rwx------");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void installCreatesANewLiveDirectoryAndItsParentsForTheOwnerOnlyOnWindows() throws Exception {
+        new LiveFiles(temporaryDirectory.resolve("parent/child/live")).install();
+
+        for (String folder : List.of("parent", "parent/child", "parent/child/live")) {
+            Path path = temporaryDirectory.resolve(folder);
+            assertThat(TestWindowsAcl.listAccounts(path)).containsOnly(TestWindowsAcl.currentUser());
+        }
+        assertThat(TestWindowsAcl.hasNoInheritedEntries(temporaryDirectory.resolve("parent"))).isTrue();
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void installRefusesALiveDirectoryThatOtherAccountsCanReadOnWindows() throws IOException {
+        Path directory = Files.createDirectories(temporaryDirectory.resolve("shared"));
+        TestWindowsAcl.grantReadToUsers(directory);
+
+        assertThatThrownBy(() -> new LiveFiles(directory).install())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(directory.toString())
+                .hasMessageContaining("other accounts can open it");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void installRefusesAParentThatOtherAccountsCanChangeOnWindows() throws IOException {
+        Path parent = Files.createDirectories(temporaryDirectory.resolve("public-parent"));
+        TestWindowsAcl.grantToUsers(parent, AclEntryPermission.DELETE_CHILD);
+
+        assertThatThrownBy(() -> new LiveFiles(parent.resolve("live")).install())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(parent.toRealPath().toString())
+                .hasMessageContaining("live-directory in a private folder");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void requestContinueWritesAMarkerForTheOwnerOnlyOnWindows() throws IOException {
+        liveFiles.requestContinue(ISSUE_NUMBER);
+
+        assertThat(liveFiles.isContinueRequested(ISSUE_NUMBER)).isTrue();
+        assertThat(TestWindowsAcl.listAccounts(liveFiles.continueMarker(ISSUE_NUMBER)))
+                .containsOnly(TestWindowsAcl.currentUser());
     }
 
     @Test
@@ -198,6 +249,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookWritesTheMarkerAndBlocksTheContinueCommand() throws Exception {
         int exitCode = runHook("{\"prompt\":\"/factory:continue\"}");
 
@@ -206,6 +258,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookAcceptsASpaceAfterTheCommand() throws Exception {
         int exitCode = runHook("{\"prompt\":\"/factory:continue \"}");
 
@@ -214,6 +267,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookAcceptsBlanksBeforeTheCommand() throws Exception {
         int exitCode = runHook("{\"prompt\":\"  /factory:continue\"}");
 
@@ -222,6 +276,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookLetsAnotherPromptPass() throws Exception {
         int exitCode = runHook("{\"prompt\":\"What is the plan?\"}");
 
@@ -230,6 +285,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookIgnoresTheCommandInsideASentence() throws Exception {
         int exitCode = runHook("{\"prompt\":\"please /factory:continue\"}");
 
@@ -238,6 +294,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookLetsAnInputThatIsNotJsonPass() throws Exception {
         int exitCode = runHook("this is not JSON");
 
@@ -259,6 +316,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookCommandOfTheSettingsWorksInADirectoryWithASpace() throws Exception {
         LiveFiles spacedLiveFiles = new LiveFiles(temporaryDirectory.resolve("live files"));
         spacedLiveFiles.install();

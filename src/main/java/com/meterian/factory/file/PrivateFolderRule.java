@@ -1,5 +1,6 @@
 package com.meterian.factory.file;
 
+import com.meterian.factory.process.OperatingSystem;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -17,13 +18,37 @@ public final class PrivateFolderRule {
     private PrivateFolderRule() {
     }
 
-    /** Reads the mode, the owner and the group of the path, without a link. The check reads a link, not its target. */
+    /**
+     * Reads the mode, the owner and the group of the path, without a link. The check reads a link, not its target.
+     * On Windows, the current user must own the folder, and no account other than SYSTEM and Administrators can
+     * open it.
+     */
     public static boolean isPrivate(Path folder) throws IOException {
+        if (OperatingSystem.isThisWindows()) {
+            return WindowsAcl.isPrivate(folder);
+        }
         int mode = readMode(folder);
         int ownerId = (Integer) Files.getAttribute(folder, "unix:uid", LinkOption.NOFOLLOW_LINKS);
         int groupId = (Integer) Files.getAttribute(folder, "unix:gid", LinkOption.NOFOLLOW_LINKS);
         String groupName = readGroupName(folder);
         return isSafe(mode, ownerId, groupId, groupName, ProcessIdentity.current());
+    }
+
+    /**
+     * On Windows: no other account can rename or replace the folder or an entry in it. The current user or an
+     * account of Windows owns the folder.
+     */
+    public static boolean isProtectedFromOtherAccountsOnWindows(Path folder) throws IOException {
+        return WindowsAcl.isProtectedFromOtherAccounts(folder);
+    }
+
+    /** Reads the owner of the path, without a link. */
+    public static boolean isOwnedByCurrentUser(Path path) throws IOException {
+        if (OperatingSystem.isThisWindows()) {
+            return Files.getOwner(path, LinkOption.NOFOLLOW_LINKS).equals(WindowsAccounts.currentUser());
+        }
+        int ownerId = (Integer) Files.getAttribute(path, "unix:uid", LinkOption.NOFOLLOW_LINKS);
+        return ownerId == ProcessIdentity.current().userId();
     }
 
     public static int readMode(Path folder) throws IOException {

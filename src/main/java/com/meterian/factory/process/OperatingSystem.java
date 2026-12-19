@@ -25,6 +25,11 @@ public enum OperatingSystem {
         return parseName(System.getProperty(NAME_PROPERTY));
     }
 
+    /** The worker runs on Windows. */
+    public static boolean isThisWindows() {
+        return detect() == WINDOWS;
+    }
+
     /**
      * Java gives the name "Mac OS X" on macOS, and a name such as "Windows 11" on Windows. Each other name gets
      * the way of Linux.
