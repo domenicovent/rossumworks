@@ -26,7 +26,8 @@ public final class BuildRunner {
     private static final String OUTPUT_NOT_ENDED = "The build output did not end.";
 
     private final Map<String, String> parentEnvironment;
-    private final ProcessGroupLauncher processGroupLauncher = ProcessGroupLauncher.createForThisSystem();
+    private final OperatingSystem operatingSystem = OperatingSystem.detect();
+    private final ProcessGroupLauncher processGroupLauncher = new ProcessGroupLauncher(operatingSystem);
     private final RunningBuilds runningBuilds = new RunningBuilds();
 
     public BuildRunner() {
@@ -104,7 +105,7 @@ public final class BuildRunner {
                 ClaudeCommand.environment(environment));
         builder.directory(worktree.toFile());
         builder.redirectErrorStream(true);
-        builder.redirectInput(ProcessBuilder.Redirect.from(OperatingSystem.detect().nullDevice()));
+        builder.redirectInput(ProcessBuilder.Redirect.from(operatingSystem.nullDevice()));
         return processGroupLauncher.start(builder);
     }
 

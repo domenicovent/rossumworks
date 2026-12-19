@@ -6,6 +6,8 @@ import java.util.regex.Pattern;
  * Quotes the arguments of a command for the command line of Windows. Windows gives a program one command line, and
  * the program splits it with the rules of the Microsoft C runtime. The sh of Git for Windows uses the same rules.
  * Java does not escape a double quote in an argument, but it passes an argument in double quotes with no change.
+ * The property jdk.lang.Process.allowAmbiguousCommands=false of Java refuses such an argument, so the worker needs
+ * the default value of that property.
  */
 final class WindowsCommandLine {
 

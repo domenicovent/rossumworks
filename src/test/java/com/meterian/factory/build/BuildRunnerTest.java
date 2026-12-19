@@ -25,14 +25,14 @@ class BuildRunnerTest {
         CompletableFuture<BuildOutcome> running = CompletableFuture.supplyAsync(
                 () -> runner.run(worktree, target("sleep 60 & touch started; wait", Map.of())));
         waitForFile(worktree.resolve("started"));
-        List<ProcessHandle> buildProcesses = ProcessHandle.current().descendants().toList();
+        List<ProcessHandle> childProcessesOfTheTest = ProcessHandle.current().descendants().toList();
 
         runner.stopBuild(worktree);
 
         BuildOutcome outcome = running.get(5, TimeUnit.SECONDS);
         assertTrue(outcome.stopped());
         assertFalse(outcome.passed());
-        assertAllEnded(buildProcesses);
+        assertAllEnded(childProcessesOfTheTest);
     }
 
     @Test
@@ -111,14 +111,14 @@ class BuildRunnerTest {
         Thread caller = Thread.ofVirtual().start(() -> running.complete(new BuildRunner().run(worktree,
                 target("sleep 30 & touch started; wait", Map.of()))));
         waitForFile(worktree.resolve("started"));
-        List<ProcessHandle> buildProcesses = ProcessHandle.current().descendants().toList();
+        List<ProcessHandle> childProcessesOfTheTest = ProcessHandle.current().descendants().toList();
 
         caller.interrupt();
 
         BuildOutcome outcome = running.get(5, TimeUnit.SECONDS);
         assertFalse(outcome.passed());
         assertEquals("The build was interrupted.", outcome.outputTail());
-        assertAllEnded(buildProcesses);
+        assertAllEnded(childProcessesOfTheTest);
     }
 
     @Test
@@ -150,13 +150,13 @@ class BuildRunnerTest {
         assertTrue(outcome.passed());
     }
 
-    /** The build processes are the descendants of the test that run while the build runs. */
-    private void assertAllEnded(List<ProcessHandle> buildProcesses) throws InterruptedException {
-        assertFalse(buildProcesses.isEmpty());
-        for (int attempt = 0; attempt < 40 && buildProcesses.stream().anyMatch(ProcessHandle::isAlive); attempt++) {
+    /** The tests run one after the other, so the child processes of the test are the processes of the build. */
+    private void assertAllEnded(List<ProcessHandle> processes) throws InterruptedException {
+        assertFalse(processes.isEmpty());
+        for (int attempt = 0; attempt < 40 && processes.stream().anyMatch(ProcessHandle::isAlive); attempt++) {
             Thread.sleep(50);
         }
-        assertTrue(buildProcesses.stream().noneMatch(ProcessHandle::isAlive));
+        assertTrue(processes.stream().noneMatch(ProcessHandle::isAlive));
     }
 
     private void waitForFile(Path file) throws InterruptedException {
