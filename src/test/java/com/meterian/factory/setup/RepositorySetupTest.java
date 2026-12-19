@@ -311,6 +311,11 @@ class RepositorySetupTest {
         }
 
         @Override
+        public void markExecutable(Path worktree, String path) {
+            delegate.markExecutable(worktree, path);
+        }
+
+        @Override
         public RebaseOutcome rebase(Path worktree, String upstream) {
             return delegate.rebase(worktree, upstream);
         }

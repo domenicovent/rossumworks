@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 class RunningProgramTest {
 
     private static final Path HOME = Path.of("/home/user");
+    private static final String UNIX_PATHS = "On Windows, a path has a drive letter and backslashes.";
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_PATHS)
     void aJarStartsWithJava() {
         RunningProgram jar = new RunningProgram(Path.of("/opt/rossumworks-0.6.0.jar"), RunningProgram.Kind.JAR);
 
@@ -19,6 +24,17 @@ class RunningProgramTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void aJarStartsWithJavaOnWindows() {
+        RunningProgram jar = new RunningProgram(Path.of("C:\\tools\\rossumworks-0.6.0.jar"), RunningProgram.Kind.JAR);
+
+        assertThat(jar.startCommand()).isEqualTo("java -jar C:\\tools\\rossumworks-0.6.0.jar");
+        assertThat(jar.cacheDirectory(Path.of("C:\\Users\\user")))
+                .isEqualTo(Path.of("C:\\Users\\user\\.rossumworks\\jars"));
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_PATHS)
     void aNativeProgramStartsWithItsPath() {
         RunningProgram program = new RunningProgram(Path.of("/opt/rossumworks-0.6.0-linux-x64"),
                 RunningProgram.Kind.NATIVE);

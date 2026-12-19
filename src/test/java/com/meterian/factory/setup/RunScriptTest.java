@@ -19,12 +19,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Runs .factory/run.sh with a fake curl, a fake uname, and a fake java. The fake GitHub is a folder of assets.
  * On macOS, the bash of the system has the version 3.2, and the tools are the BSD tools.
  */
+@DisabledOnOs(value = OS.WINDOWS, disabledReason = "The script starts the worker only on Linux and macOS.")
 class RunScriptTest {
 
     private static final String VERSION = "0.6.0";

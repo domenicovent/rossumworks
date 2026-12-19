@@ -32,8 +32,8 @@ On Windows, the subscription has no live mode yet. The board shows no live butto
 conversation waits in "Waits for you", as with an API key.
 
 On Windows, the private folders and the private files of the worker get an ACL with only your account, in
-place of the mode `0700` or `0600`. When the worker creates a work folder or a live folder, it gives the folder
-this ACL. This is also true outside your user profile, for example on `D:\`. A work folder that exists must
+place of the mode `0700` or `0600`. When the worker or `create` creates a work folder, or the worker creates a
+live folder, the folder gets this ACL. The files in the folder, for example `worker.yaml`, get the same ACL. This is also true outside your user profile, for example on `D:\`. A work folder that exists must
 belong to you, and only your account, SYSTEM, and Administrators can open it. Other accounts must not be able to
 delete, rename, or take the folders above the live folder.
 
@@ -60,6 +60,20 @@ delete, rename, or take the folders above the live folder.
 
 The worker takes no issue until you merge the pull request `factory/setup`. Until then, the board shows the
 reason.
+
+### Install the factory on Windows
+
+On Windows, you use the jar, because Windows has no native program. Do the steps of the list above, with these
+changes:
+
+1. Do steps 1 to 4 in PowerShell or in Git Bash.
+2. Run `create` with the jar, for example `java -jar $HOME\Downloads\rossumworks-$VERSION.jar create`.
+3. Answer the questions, and confirm with `y`. `create` opens the pull request `factory/setup`. Merge it.
+4. Run the command that `create` shows, for example `java -jar $HOME\Downloads\rossumworks-$VERSION.jar run`.
+
+`create` does not show `.factory/run.sh` on Windows, because the script starts the worker only on Linux and
+macOS. The commit of `create` gives `.factory/run.sh` the mode `100755` in git, also on Windows. Thus the
+factories on Linux and macOS of the same repository can run the script.
 
 ### The programs of a release
 
@@ -105,7 +119,8 @@ from the source. See [Contributing](../CONTRIBUTING.md).
    checks that `ANTHROPIC_API_KEY` agrees with the provider: set for an API key, and not set for the
    subscription.
 4. It clones your repository into `<work folder>/repository`. When this clone exists, it fetches the default
-   branch.
+   branch. When the work folder does not exist, it creates it as a private folder: mode `0700`, or an ACL with
+   only your account on Windows.
 5. When your default branch has no `.factory/factory.yaml`, it asks for the build command. The default answer
    is the command that it finds in your repository, if it finds one. The build command is the first check of
    each change, so it must run your tests. See [Factory definition](factory-definition.md), section 12.1.
@@ -180,7 +195,8 @@ parameters:
 
 ### The script `run.sh`
 
-The default `.factory` holds the script `run.sh`. `create` commits it with the execute permission. The script starts the worker with the latest release of the factory:
+The default `.factory` holds the script `run.sh`. `create` commits it with the execute permission, also on
+Windows. The script runs on Linux and macOS. The script starts the worker with the latest release of the factory:
 
 1. It asks the GitHub API for the latest release of `MeterianHQ/rossumworks`. The script sends the token of
    `FACTORY_GITHUB_TOKEN`, or else the token of `gh`. With a token, GitHub permits more API calls.

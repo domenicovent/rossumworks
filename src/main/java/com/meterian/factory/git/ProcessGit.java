@@ -236,6 +236,11 @@ public final class ProcessGit implements Git {
     }
 
     @Override
+    public void markExecutable(Path worktree, String path) {
+        run(worktree, "add", "--chmod=+x", "--", path);
+    }
+
+    @Override
     public RebaseOutcome rebase(Path worktree, String upstream) {
         // A merge commit can contain the upstream. A rebase then replays old commits, so it must not run.
         if (isAncestor(worktree, upstream, "HEAD")) {

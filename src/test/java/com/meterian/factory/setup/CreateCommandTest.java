@@ -14,6 +14,7 @@ import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.definition.DefinitionLoader;
 import com.meterian.factory.definition.FactoryDefinition;
 import com.meterian.factory.definition.GitDefinitionFiles;
+import com.meterian.factory.file.FilePermissions;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.git.ProcessGit;
 import com.meterian.factory.github.GitHubClient;
@@ -34,6 +35,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -95,6 +97,26 @@ class CreateCommandTest {
         assertThat(gitHub.assigneesOf(pullRequest.number())).containsExactly("octocat");
         assertThat(outputText()).contains(workerFile().toString(), ".factory/factory.yaml", pullRequest.url(),
                 DEFAULT_START_LINE);
+    }
+
+    @Test
+    void theWorkFolderThatTheCommandCreatesIsPrivate() throws IOException {
+        pushToMain("package.json", "{}\n");
+
+        int exitCode = runCreate(answering("", "", "", "", "", "y"));
+
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(FilePermissions.matches(workDirectory(), "rwx------")).isTrue();
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void theWorkerFileHasOnlyTheOwnerOnWindows() throws IOException {
+        pushToMain("package.json", "{}\n");
+
+        runCreate(answering("", "", "", "", "", "y"));
+
+        assertThat(FilePermissions.matches(workerFile(), "rw-------")).isTrue();
     }
 
     @Test
@@ -190,6 +212,7 @@ class CreateCommandTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "On Windows, the worker starts with the jar.")
     void theDefaultWorkFolderGivesTheStartCommandWithoutTheOptionConfig() {
         pushToMain("package.json", "{}\n");
 
@@ -199,6 +222,19 @@ class CreateCommandTest {
                 + "  .factory/run.sh" + System.lineSeparator()
                 + "The script comes with the merge of the pull request. It runs the latest release.")
                 .doesNotContain("--config", "java -jar");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void thePullRequestGivesTheStartCommandWithTheJarOnWindows() {
+        pushToMain("package.json", "{}\n");
+
+        runCreate(answering("", "", "", "", "", "y"));
+
+        assertThat(outputText()).contains(DEFAULT_START_LINE + System.lineSeparator()
+                + "  java -jar rossumworks.jar run" + System.lineSeparator()
+                + "The script .factory/run.sh starts the worker only on Linux and macOS.")
+                .doesNotContain("--config", "It runs the latest release.");
     }
 
     @Test
@@ -326,8 +362,8 @@ class CreateCommandTest {
         int exitCode = runCreate(answering("", otherWorkDirectory.toString(), "", "", "", "y"));
 
         assertThat(exitCode).isEqualTo(0);
-        assertThat(outputText()).contains(DEFAULT_START_LINE + System.lineSeparator()
-                + "  .factory/run.sh --config " + otherWorkDirectory.resolve("worker.yaml"));
+        assertThat(outputText()).contains(DEFAULT_START_LINE + System.lineSeparator())
+                .contains(" --config " + otherWorkDirectory.resolve("worker.yaml") + System.lineSeparator());
     }
 
     @Test

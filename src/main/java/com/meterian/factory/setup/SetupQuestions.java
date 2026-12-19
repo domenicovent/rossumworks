@@ -5,6 +5,7 @@ import com.meterian.factory.configuration.ProviderName;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.web.login.PasswordHash;
 import com.meterian.factory.web.login.PasswordRules;
+import java.io.File;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -73,12 +74,12 @@ public final class SetupQuestions {
         return expandHomeFolder(console.ask("The work folder", defaultAnswer));
     }
 
-    /** Replaces a leading ~ or ~/ with the home folder, as a shell does. */
+    /** Replaces a leading ~ or ~/ with the home folder, as a shell does. On Windows, ~\ is the same as ~/. */
     private Path expandHomeFolder(String folder) {
         if (folder.equals(HOME_SIGN)) {
             return home;
         }
-        if (folder.startsWith(HOME_SIGN + "/")) {
+        if (folder.startsWith(HOME_SIGN + "/") || folder.startsWith(HOME_SIGN + File.separator)) {
             return home.resolve(folder.substring(HOME_SIGN.length() + 1));
         }
         return Path.of(folder);

@@ -1,6 +1,7 @@
 package com.meterian.factory.setup;
 
 import com.meterian.factory.configuration.RepositoryName;
+import com.meterian.factory.file.FilePermissions;
 import com.meterian.factory.file.FolderRemoval;
 import com.meterian.factory.git.Gatekeeper;
 import com.meterian.factory.git.Git;
@@ -11,11 +12,8 @@ import com.meterian.factory.github.PullRequest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /** Reads the repository, and publishes the default .factory on the branch factory/setup through the gatekeeper. */
 public final class RepositorySetup {
@@ -24,7 +22,7 @@ public final class RepositorySetup {
     private static final String FACTORY_FOLDER = ".factory";
     private static final String MAIN_FILE = ".factory/factory.yaml";
     private static final String SHELL_SCRIPT_SUFFIX = ".sh";
-    private static final Set<PosixFilePermission> EXECUTABLE_PERMISSIONS = PosixFilePermissions.fromString("rwxr-xr-x");
+    private static final String EXECUTABLE_PERMISSIONS = "rwxr-xr-x";
     private static final String WORKTREE_NAME = "setup-worktree";
     private static final String GATEKEEPER_REMOTE = "gatekeeper";
     private static final String COMMIT_MESSAGE = "Add the definition of the factory";
@@ -94,15 +92,19 @@ public final class RepositorySetup {
         if (Files.exists(clone)) {
             git.fetch(clone, "origin", git.defaultBranch(clone));
         } else {
-            createParentDirectory(clone);
+            createWorkFolderIfMissing(clone.toAbsolutePath().getParent());
             git.cloneRepository(githubUrl, clone);
         }
         return git.defaultBranch(clone);
     }
 
-    private static void createParentDirectory(Path clone) throws SetupException {
+    /** The work folder keeps private files of the worker, so only the owner can open a new one. */
+    private static void createWorkFolderIfMissing(Path workFolder) throws SetupException {
+        if (Files.exists(workFolder)) {
+            return;
+        }
         try {
-            Files.createDirectories(clone.toAbsolutePath().getParent());
+            FilePermissions.createPrivateDirectories(workFolder);
         } catch (IOException exception) {
             throw new SetupException("Cannot create the folder of the clone: " + exception.getMessage());
         }
@@ -126,6 +128,7 @@ public final class RepositorySetup {
         PushResult result;
         try {
             writeFiles(worktree, files);
+            markShellScriptsExecutable(worktree, files);
             git.commitAll(worktree, COMMIT_MESSAGE);
             String output = git.pushAndReadOutput(worktree, GATEKEEPER_REMOTE, SETUP_BRANCH);
             result = new PushResult(git.headCommit(worktree), output);
@@ -174,8 +177,8 @@ public final class RepositorySetup {
                 Path target = worktree.resolve(file.getKey());
                 Files.createDirectories(target.getParent());
                 Files.writeString(target, file.getValue());
-                if (isShellScript(target)) {
-                    Files.setPosixFilePermissions(target, EXECUTABLE_PERMISSIONS);
+                if (isShellScript(file.getKey())) {
+                    FilePermissions.apply(target, EXECUTABLE_PERMISSIONS);
                 }
             }
         } catch (IOException exception) {
@@ -183,8 +186,15 @@ public final class RepositorySetup {
         }
     }
 
-    private static boolean isShellScript(Path file) {
-        return file.getFileName().toString().endsWith(SHELL_SCRIPT_SUFFIX);
+    /** The mode in git lets a factory on Linux or macOS run the script, also after a commit on Windows. */
+    private void markShellScriptsExecutable(Path worktree, Map<String, String> files) {
+        files.keySet().stream()
+                .filter(RepositorySetup::isShellScript)
+                .forEach(path -> git.markExecutable(worktree, path));
+    }
+
+    private static boolean isShellScript(String path) {
+        return path.endsWith(SHELL_SCRIPT_SUFFIX);
     }
 
     private void verifyGitHubHasTheBranch(PushResult pushed) throws SetupException {

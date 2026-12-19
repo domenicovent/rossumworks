@@ -56,6 +56,12 @@ public interface Git {
     /** Adds all changes, except the scratch folder .factory-work, and commits them. */
     void commitAll(Path worktree, String message);
 
+    /**
+     * Adds the file to the index with the executable mode 100755. A later commitAll keeps the mode on a file
+     * system without the executable bit, for example on Windows.
+     */
+    void markExecutable(Path worktree, String path);
+
     /** Rebases onto the upstream. It is up to date when HEAD contains the upstream. On a conflict it aborts. */
     RebaseOutcome rebase(Path worktree, String upstream);
 
