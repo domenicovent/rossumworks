@@ -629,6 +629,10 @@ build:
 The file `worker.yaml` of each machine can also give `build.environment`, for example `JAVA_HOME`. A value
 of the machine replaces a value of `.factory` with the same name.
 
+The worker runs the command with `sh -c`. On Linux and macOS, `sh` is the shell of the system. On Windows, `sh` is
+the `sh` of Git for Windows, so one command serves the factories on all three systems. Write the command in the
+syntax of `sh`. The worker does not support a command for `cmd.exe` or PowerShell.
+
 The build command is the first check of each change. It runs before the reviews. Select a command that obeys these
 rules:
 

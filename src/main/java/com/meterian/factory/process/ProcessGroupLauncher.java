@@ -8,7 +8,8 @@ import java.util.Map;
 /**
  * Prepares a command that leads a new process group, so that ProcessGroup can end the command with its
  * descendants. Linux has the command setsid. macOS has no setsid command, so perl makes the system call there.
- * Windows has no process groups of POSIX: the command starts directly, and start adds it to a new Job Object.
+ * Windows has no process groups of POSIX: the command starts directly, and start adds it to a new Job Object. On
+ * Windows, the arguments get quotes, so that they arrive at the command with no change.
  */
 public final class ProcessGroupLauncher {
 
@@ -59,8 +60,15 @@ public final class ProcessGroupLauncher {
         return switch (operatingSystem) {
             case LINUX -> prepareWithSetsid(command, environment);
             case MACOS -> prepareWithPerl(command, environment);
-            case WINDOWS -> createBuilder(List.of(), command, environment);
+            case WINDOWS -> createBuilder(List.of(), quoteArguments(command), environment);
         };
+    }
+
+    /** The program keeps its name, because Java finds the program from that name. */
+    private static List<String> quoteArguments(List<String> command) {
+        List<String> quotedCommand = new ArrayList<>(List.of(command.getFirst()));
+        command.stream().skip(1).map(WindowsCommandLine::quote).forEach(quotedCommand::add);
+        return quotedCommand;
     }
 
     /**

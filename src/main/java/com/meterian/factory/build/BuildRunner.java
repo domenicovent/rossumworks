@@ -1,10 +1,10 @@
 package com.meterian.factory.build;
 
 import com.meterian.factory.agent.ClaudeCommand;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.process.ProcessGroup;
 import com.meterian.factory.process.ProcessGroupLauncher;
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
@@ -104,7 +104,7 @@ public final class BuildRunner {
                 ClaudeCommand.environment(environment));
         builder.directory(worktree.toFile());
         builder.redirectErrorStream(true);
-        builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+        builder.redirectInput(ProcessBuilder.Redirect.from(OperatingSystem.detect().nullDevice()));
         return processGroupLauncher.start(builder);
     }
 
