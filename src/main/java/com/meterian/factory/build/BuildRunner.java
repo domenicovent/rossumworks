@@ -105,7 +105,7 @@ public final class BuildRunner {
         builder.directory(worktree.toFile());
         builder.redirectErrorStream(true);
         builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
-        return builder.start();
+        return processGroupLauncher.start(builder);
     }
 
     private void readOutput(Process process, OutputTail tail) {

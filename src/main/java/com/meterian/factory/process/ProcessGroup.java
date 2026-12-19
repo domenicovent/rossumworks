@@ -12,7 +12,8 @@ import java.util.function.Predicate;
 /**
  * Ends a process that ProcessGroupLauncher starts, with all processes of its process group: TERM first, then KILL
  * after a grace time. The process makes its group only when it calls setsid. Before that moment, a signal to the
- * group finds no group, so the process and its descendants get KILL directly.
+ * group finds no group, so the process and its descendants get KILL directly. On Windows, WindowsProcessTree ends
+ * the process and its descendants.
  */
 public final class ProcessGroup {
 
@@ -25,6 +26,10 @@ public final class ProcessGroup {
     }
 
     public static void terminate(Process process) {
+        if (OperatingSystem.detect() == OperatingSystem.WINDOWS) {
+            WindowsProcessTree.terminate(process);
+            return;
+        }
         long groupId = process.pid();
         if (!isAlive(groupId) && process.isAlive()) {
             killProcessWithoutGroup(process);
@@ -61,7 +66,7 @@ public final class ProcessGroup {
         signal("-STOP", processIds);
     }
 
-    private static void waitForExit(Process process) {
+    static void waitForExit(Process process) {
         try {
             process.waitFor(GRACE.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
