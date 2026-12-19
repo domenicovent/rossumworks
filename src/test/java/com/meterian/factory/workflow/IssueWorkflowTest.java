@@ -4,6 +4,7 @@ import static com.meterian.factory.testing.TemporaryRepository.commitFile;
 import static com.meterian.factory.testing.TemporaryRepository.createBare;
 import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
+import static com.meterian.factory.testing.ShellPaths.quote;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -235,7 +236,7 @@ class IssueWorkflowTest {
     }
 
     private String countTheBuilds() {
-        return "echo ran >> " + temporaryDirectory.resolve("builds.txt");
+        return "echo ran >> " + quote(temporaryDirectory.resolve("builds.txt"));
     }
 
     private long buildCount() throws IOException {
@@ -1560,8 +1561,8 @@ class IssueWorkflowTest {
     void mergesAtTheNextPollAfterTheBaseMovedAtEachMergeAttempt() throws CredentialMismatchException, IOException {
         Path armed = temporaryDirectory.resolve("armed");
         Path person = temporaryDirectory.resolve("person");
-        String build = "export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; if [ -e " + armed + " ]; then cd "
-                + person + " && git pull -q --ff-only origin main && git commit -q --allow-empty -m Person"
+        String build = "export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; if [ -e " + quote(armed)
+                + " ]; then cd " + quote(person) + " && git pull -q --ff-only origin main && git commit -q --allow-empty -m Person"
                 + " && git push -q origin main; fi";
         agent.thenChangeFile().thenApproveAllReviews().thenAssessRisk("low", true);
         IssueWorkflow workflow = createWorkflow(build);
@@ -1601,7 +1602,7 @@ class IssueWorkflowTest {
     void mergesAtTheNextPollAfterAStoppedMergeBuild() throws Exception {
         Path armed = temporaryDirectory.resolve("armed");
         Path started = temporaryDirectory.resolve("started");
-        String build = "if [ -e " + armed + " ]; then touch " + started + "; sleep 60; fi";
+        String build = "if [ -e " + quote(armed) + " ]; then touch " + quote(started) + "; sleep 60; fi";
         agent.thenChangeFile().thenApproveAllReviews().thenAssessRisk("low", true);
         IssueWorkflow workflow = createWorkflow(build);
         IssueRecord beforeMerge = advanceUntilState(workflow, queuedRecord(), "merge");
@@ -1867,7 +1868,7 @@ class IssueWorkflowTest {
 
     /** The build appends a line to the file at each run, so that the test counts the builds. */
     private String countingBuild() {
-        return "echo build >> " + temporaryDirectory.resolve("builds.txt");
+        return "echo build >> " + quote(temporaryDirectory.resolve("builds.txt"));
     }
 
     private long countBuilds() throws IOException {

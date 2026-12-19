@@ -184,14 +184,22 @@ public final class ProcessGit implements Git {
         return output.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
     }
 
-    /** The blob is read raw with cat-file: a textconv or a filter of the repository never runs. */
+    /**
+     * The blob is read raw with cat-file: a textconv or a filter of the repository never runs. A file that the
+     * commit has costs one git process. Only after a failure does git find the cause: a missing commit, a missing
+     * file, or another failure.
+     */
     @Override
     public Optional<String> showFile(Path repository, String commit, String path) {
-        String object = resolveCommit(repository, commit) + ":" + path;
-        if (execute(repository, "cat-file", "-e", object).exitCode() != 0) {
+        String[] arguments = {"cat-file", "blob", commit + "^{commit}:" + path};
+        GitProcess.Result blob = execute(repository, arguments);
+        if (blob.exitCode() == 0) {
+            return Optional.of(new String(blob.output(), StandardCharsets.UTF_8));
+        }
+        if (!hasPath(repository, commit, path)) {
             return Optional.empty();
         }
-        return Optional.of(new String(runForBytes(repository, "cat-file", "blob", object), StandardCharsets.UTF_8));
+        throw createFailure(List.of(arguments), blob);
     }
 
     @Override

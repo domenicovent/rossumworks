@@ -50,6 +50,14 @@ jobs:
       run:
         shell: bash
     steps:
+      # The tests start thousands of git and sh processes. Defender scans each process and each file of the
+      # temporary test repositories, and this scan makes the tests many times slower.
+      - name: Exclude the test files and processes from the Defender scan
+        shell: pwsh
+        run: |
+          Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:TEMP, "C:\Program Files\Git"
+          Add-MpPreference -ExclusionProcess "git.exe", "sh.exe", "bash.exe", "java.exe"
+
       - name: Keep the line ends of the repository
         run: git config --global core.autocrlf false
 

@@ -5,6 +5,7 @@ import static com.meterian.factory.testing.TemporaryRepository.commitFile;
 import static com.meterian.factory.testing.TemporaryRepository.createBare;
 import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
+import static com.meterian.factory.testing.ShellPaths.quote;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -66,7 +67,7 @@ class MergerTest {
         worktree = temporaryDirectory.resolve("worktree");
         git.addWorktree(clone, worktree, BRANCH, "origin/main");
         buildLog = temporaryDirectory.resolve("builds.txt");
-        merger = createMerger("echo ran >> " + buildLog, Map.of());
+        merger = createMerger("echo ran >> " + quote(buildLog), Map.of());
         pullRequest = gitHub.createPullRequest(BRANCH, "main", "Title", "Body");
         gitHub.squashMergeInto(clone);
         gitHub.readPullRequestHeadsFrom(github);
@@ -100,10 +101,11 @@ class MergerTest {
     /** The build pushes a new commit of a person to main. With a marker file, only the first build does it. */
     private Merger createMergerWithABuildThatMovesTheBase(Path person, boolean onlyOnce) {
         Path marker = temporaryDirectory.resolve("moved");
-        String movesTheBase = "cd " + person + " && git pull -q --ff-only origin main"
+        String movesTheBase = "cd " + quote(person) + " && git pull -q --ff-only origin main"
                 + " && git commit -q --allow-empty -m Person && git push -q origin main";
-        String command = "echo ran >> " + buildLog + "; "
-                + (onlyOnce ? "if [ ! -e " + marker + " ]; then touch " + marker + "; " + movesTheBase + "; fi"
+        String command = "echo ran >> " + quote(buildLog) + "; "
+                + (onlyOnce
+                        ? "if [ ! -e " + quote(marker) + " ]; then touch " + quote(marker) + "; " + movesTheBase + "; fi"
                         : movesTheBase);
         return createMerger(command, Map.of("GIT_CONFIG_GLOBAL", "/dev/null", "GIT_CONFIG_NOSYSTEM", "1"));
     }

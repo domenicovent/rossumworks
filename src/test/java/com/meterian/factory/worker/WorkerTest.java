@@ -8,6 +8,7 @@ import static com.meterian.factory.testing.DefinitionFolders.writeDefinitionFold
 import static com.meterian.factory.testing.TemporaryRepository.createBare;
 import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
+import static com.meterian.factory.testing.ShellPaths.quote;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
@@ -1143,7 +1144,7 @@ class WorkerTest {
     @Test
     void aBlockStopsTheRunningBuild() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + started + "; sleep 60";
+        buildCommand = "touch " + quote(started) + "; sleep 60";
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(),
                 createConfiguration(2, Duration.ofSeconds(60)));
         worker.pollOnce();
@@ -1163,7 +1164,7 @@ class WorkerTest {
     @Test
     void shutDownStopsTheRunningBuild() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + started + "; sleep 60";
+        buildCommand = "touch " + quote(started) + "; sleep 60";
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(),
                 createConfiguration(2, Duration.ofSeconds(60)));
         worker.pollOnce();
@@ -2127,7 +2128,7 @@ class WorkerTest {
     @Test
     void enterStopsTheRunningBuildAndOpensTheConversation() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + started + "; sleep 60";
+        buildCommand = "touch " + quote(started) + "; sleep 60";
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(), 2);
         worker.pollOnce();
         waitUntil(() -> Files.exists(started));
@@ -2863,7 +2864,7 @@ class WorkerTest {
             reassignToAlice();
             awaitQuietly(pollSawTheNewAssignee);
         });
-        Worker worker = createWorkerWithBuild(agent, "touch " + buildStarted);
+        Worker worker = createWorkerWithBuild(agent, "touch " + quote(buildStarted));
         worker.pollOnce();
         waitUntil(() -> gitHub.assigneesOf(ISSUE).contains(ALICE));
 
@@ -2883,7 +2884,8 @@ class WorkerTest {
     void buildPushRefusedEndsTheLoopWithoutABlock() throws InterruptedException, IOException {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         Path buildMayEnd = temporaryDirectory.resolve("build-may-end");
-        String waitingBuild = "touch " + buildStarted + "; while [ ! -f " + buildMayEnd + " ]; do sleep 0.05; done";
+        String waitingBuild = "touch " + quote(buildStarted) + "; while [ ! -f " + quote(buildMayEnd)
+                + " ]; do sleep 0.05; done";
         Worker worker = createWorkerWithBuild(new FakeAgentRunner().thenChangeFile(), waitingBuild);
         worker.pollOnce();
         waitUntil(() -> Files.exists(buildStarted));
@@ -2924,7 +2926,8 @@ class WorkerTest {
     void losingBuildDoesNotRemoveTheApprovalOfTheNewOwner() throws InterruptedException, IOException {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         Path buildMayEnd = temporaryDirectory.resolve("build-may-end");
-        String waitingBuild = "touch " + buildStarted + "; while [ ! -f " + buildMayEnd + " ]; do sleep 0.05; done";
+        String waitingBuild = "touch " + quote(buildStarted) + "; while [ ! -f " + quote(buildMayEnd)
+                + " ]; do sleep 0.05; done";
         Worker worker = createWorkerWithBuild(new FakeAgentRunner().thenChangeFile(), waitingBuild);
         worker.pollOnce();
         waitUntil(() -> Files.exists(buildStarted));
@@ -3092,7 +3095,7 @@ class WorkerTest {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         gitHub.whenACommentEditContains("\"state\":\"build\"", this::reassignToAlice);
         FakeAgentRunner agent = new FakeAgentRunner().thenChangeFile();
-        Worker worker = createWorkerWithBuild(agent, "touch " + buildStarted);
+        Worker worker = createWorkerWithBuild(agent, "touch " + quote(buildStarted));
 
         worker.pollOnce();
         waitForTheLoops();
