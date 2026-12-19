@@ -65,9 +65,19 @@ class PrivateFolderRuleTest {
     @EnabledOnOs(OS.WINDOWS)
     void aFolderThatOtherAccountsCanReadIsNotPrivateOnWindows() throws Exception {
         Path folder = Files.createDirectory(temporaryDirectory.resolve("folder"));
-        WindowsAccessControl.grantReadToUsers(folder);
+        TestWindowsAcl.grantReadToUsers(folder);
 
         assertThat(PrivateFolderRule.isPrivate(folder)).isFalse();
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void aFolderThatGivesOtherAccountsTheReadOfItsChildrenIsNotPrivateOnWindows() throws Exception {
+        Path folder = Files.createDirectory(temporaryDirectory.resolve("folder"));
+        TestWindowsAcl.grantReadOfTheChildrenToUsers(folder);
+
+        assertThat(PrivateFolderRule.isPrivate(folder)).isFalse();
+        assertThat(PrivateFolderRule.isProtectedFromOtherAccountsOnWindows(folder)).isTrue();
     }
 
     @Test
@@ -86,17 +96,17 @@ class PrivateFolderRuleTest {
         FilePermissions.createPrivateDirectories(folder);
 
         for (Path path : List.of(folder.getParent(), folder)) {
-            assertThat(WindowsAccessControl.listAccounts(path)).containsOnly(WindowsAccessControl.currentUser());
+            assertThat(TestWindowsAcl.listAccounts(path)).containsOnly(TestWindowsAcl.currentUser());
             assertThat(PrivateFolderRule.isPrivate(path)).isTrue();
         }
-        assertThat(WindowsAccessControl.hasNoInheritedEntries(folder.getParent())).isTrue();
+        assertThat(TestWindowsAcl.hasNoInheritedEntries(folder.getParent())).isTrue();
     }
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
     void theFoldersOfWindowsAboveTheTemporaryFolderAreProtectedFromOtherAccounts() throws Exception {
         for (Path folder = temporaryDirectory.toRealPath(); folder != null; folder = folder.getParent()) {
-            assertThat(PrivateFolderRule.isProtectedFromOtherAccounts(folder)).as(folder.toString()).isTrue();
+            assertThat(PrivateFolderRule.isProtectedFromOtherAccountsOnWindows(folder)).as(folder.toString()).isTrue();
         }
     }
 
@@ -104,17 +114,17 @@ class PrivateFolderRuleTest {
     @EnabledOnOs(OS.WINDOWS)
     void aFolderThatOtherAccountsCanChangeIsNotProtectedOnWindows() throws Exception {
         Path folder = Files.createDirectory(temporaryDirectory.resolve("folder"));
-        WindowsAccessControl.grantToUsers(folder, AclEntryPermission.DELETE_CHILD);
+        TestWindowsAcl.grantToUsers(folder, AclEntryPermission.DELETE_CHILD);
 
-        assertThat(PrivateFolderRule.isProtectedFromOtherAccounts(folder)).isFalse();
+        assertThat(PrivateFolderRule.isProtectedFromOtherAccountsOnWindows(folder)).isFalse();
     }
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
     void aFolderThatOtherAccountsCanOnlyReadIsProtectedOnWindows() throws Exception {
         Path folder = Files.createDirectory(temporaryDirectory.resolve("folder"));
-        WindowsAccessControl.grantReadToUsers(folder);
+        TestWindowsAcl.grantReadToUsers(folder);
 
-        assertThat(PrivateFolderRule.isProtectedFromOtherAccounts(folder)).isTrue();
+        assertThat(PrivateFolderRule.isProtectedFromOtherAccountsOnWindows(folder)).isTrue();
     }
 }

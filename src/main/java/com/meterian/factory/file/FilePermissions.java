@@ -22,14 +22,14 @@ public final class FilePermissions {
     private FilePermissions() {
     }
 
-    /** The path is private when the group and the others get no permission. */
-    public static boolean isPrivate(String permissions) {
+    /** The permissions are for the owner only when the group and the others get no permission. */
+    public static boolean isOwnerOnly(String permissions) {
         return permissions.substring(OWNER_PERMISSIONS_LENGTH).equals(NO_PERMISSIONS_FOR_GROUP_AND_OTHERS);
     }
 
     public static void apply(Path path, String permissions) throws IOException {
-        if (isWindows()) {
-            if (isPrivate(permissions)) {
+        if (OperatingSystem.isThisWindows()) {
+            if (isOwnerOnly(permissions)) {
                 WindowsAcl.restrictToOwner(path);
             }
             return;
@@ -39,8 +39,8 @@ public final class FilePermissions {
 
     /** On Windows, only a private path has permissions to compare: the ACL must have only the owner. */
     public static boolean matches(Path path, String permissions) throws IOException {
-        if (isWindows()) {
-            return !isPrivate(permissions) || WindowsAcl.isOwnerOnly(path);
+        if (OperatingSystem.isThisWindows()) {
+            return !isOwnerOnly(permissions) || WindowsAcl.isOwnerOnly(path);
         }
         return PosixFilePermissions.toString(Files.getPosixFilePermissions(path)).equals(permissions);
     }
@@ -55,7 +55,7 @@ public final class FilePermissions {
     }
 
     public static void createPrivateDirectory(Path directory) throws IOException {
-        if (isWindows()) {
+        if (OperatingSystem.isThisWindows()) {
             WindowsAcl.createPrivateDirectory(directory);
             return;
         }
@@ -65,7 +65,7 @@ public final class FilePermissions {
 
     /** Gives a folder that exists the permissions of a private folder. A link keeps the permissions of its target. */
     public static void makeDirectoryPrivate(Path directory) throws IOException {
-        if (isWindows()) {
+        if (OperatingSystem.isThisWindows()) {
             WindowsAcl.restrictToOwner(directory);
             return;
         }
@@ -73,7 +73,4 @@ public final class FilePermissions {
                 .setPermissions(PosixFilePermissions.fromString(PRIVATE_DIRECTORY_PERMISSIONS));
     }
 
-    static boolean isWindows() {
-        return OperatingSystem.detect() == OperatingSystem.WINDOWS;
-    }
 }

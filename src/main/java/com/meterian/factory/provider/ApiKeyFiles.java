@@ -66,9 +66,10 @@ public final class ApiKeyFiles {
         if (PrivateFolderRule.isPrivate(workDirectory)) {
             return;
         }
-        if (OperatingSystem.detect() == OperatingSystem.WINDOWS) {
-            throw new IOException("The work folder " + workDirectory + " does not belong to you, or other accounts"
-                    + " can open it. Give the folder an ACL with only your account, SYSTEM, and Administrators.");
+        if (OperatingSystem.isThisWindows()) {
+            throw new IOException("The work folder " + workDirectory + " does not belong to the current user, or"
+                    + " other accounts can open it. Give the folder an ACL with only the current user, SYSTEM,"
+                    + " and Administrators.");
         }
         throw new IOException("The work folder " + workDirectory + " is writable by other users."
                 + " Remove the write permission of the other users, and of the group if it is not your"

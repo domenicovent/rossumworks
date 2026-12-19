@@ -13,8 +13,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.attribute.UserPrincipal;
 import java.util.HashSet;
 import java.util.Set;
@@ -28,9 +26,13 @@ final class WindowsAccounts {
 
     private static final String SYSTEM_SID = "S-1-5-18";
     private static final String ADMINISTRATORS_SID = "S-1-5-32-544";
+    private static final String CREATOR_OWNER_SID = "S-1-3-0";
     private static final String TRUSTED_INSTALLER_SID =
             "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
     private static final int NAME_CAPACITY = 256;
+    private static final int TOKEN_QUERY = 0x0008;
+    private static final int TOKEN_USER_CLASS = 1;
+    private static final long TOKEN_USER_CAPACITY = 512;
     private static final int FAILURE = 0;
     private static final String LAST_ERROR = "GetLastError";
 
@@ -42,19 +44,19 @@ final class WindowsAccounts {
     private static UserPrincipal currentUser;
     private static Set<UserPrincipal> administrativeAccounts;
     private static Set<UserPrincipal> systemOwners;
+    private static UserPrincipal creatorOwner;
 
     private WindowsAccounts() {
     }
 
-    /** The owner of a new file. Windows gives a new file the default owner of the process. */
+    /**
+     * The user of the process token. The default owner of a new file can be the group Administrators in an
+     * elevated process, so this class reads the user from the token.
+     */
     static synchronized UserPrincipal currentUser() throws IOException {
         if (currentUser == null) {
-            Path probe = Files.createTempFile("factory-owner-probe", ".tmp");
-            try {
-                currentUser = Files.getOwner(probe);
-            } finally {
-                Files.deleteIfExists(probe);
-            }
+            currentUser = FileSystems.getDefault().getUserPrincipalLookupService()
+                    .lookupPrincipalByName(lookupNameOfTokenUser());
         }
         return currentUser;
     }
@@ -67,7 +69,15 @@ final class WindowsAccounts {
         return administrativeAccounts;
     }
 
-    /** The accounts that own the folders of Windows, for example `C:\` and `C:\Users`. */
+    /** The account in an entry for the children of a folder that Windows replaces by the creator of each child. */
+    static synchronized UserPrincipal creatorOwner() throws IOException {
+        if (creatorOwner == null) {
+            creatorOwner = lookupBySid(CREATOR_OWNER_SID);
+        }
+        return creatorOwner;
+    }
+
+    /** The accounts that own the folders of Windows, for example {@code C:\} and {@code C:\Users}. */
     static synchronized Set<UserPrincipal> systemOwners() throws IOException {
         if (systemOwners == null) {
             Set<UserPrincipal> owners = new HashSet<>(administrativeAccounts());
@@ -99,6 +109,29 @@ final class WindowsAccounts {
         }
     }
 
+    /** TOKEN_USER starts with the address of the SID of the user. */
+    private static String lookupNameOfTokenUser() throws IOException {
+        NativeFunctions functions = NativeFunctions.load();
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment callState = arena.allocate(CALL_STATE);
+            MemorySegment process = (MemorySegment) invoke(functions.getCurrentProcess(), callState);
+            MemorySegment tokenPointer = arena.allocate(ValueLayout.ADDRESS);
+            int opened = (int) invoke(functions.openProcessToken(), callState, process, TOKEN_QUERY, tokenPointer);
+            verifySuccess(opened, "OpenProcessToken", callState);
+            MemorySegment token = tokenPointer.get(ValueLayout.ADDRESS, 0);
+            try {
+                MemorySegment tokenUser = arena.allocate(TOKEN_USER_CAPACITY, ValueLayout.ADDRESS.byteAlignment());
+                MemorySegment returnedLength = arena.allocate(ValueLayout.JAVA_INT);
+                int read = (int) invoke(functions.getTokenInformation(), callState, token, TOKEN_USER_CLASS,
+                        tokenUser, (int) TOKEN_USER_CAPACITY, returnedLength);
+                verifySuccess(read, "GetTokenInformation", callState);
+                return lookupAccountName(functions, arena, callState, tokenUser.get(ValueLayout.ADDRESS, 0));
+            } finally {
+                invoke(functions.closeHandle(), callState, token);
+            }
+        }
+    }
+
     private static String lookupAccountName(NativeFunctions functions, Arena arena, MemorySegment callState,
                                             MemorySegment binarySid) throws IOException {
         MemorySegment name = arena.allocate(ValueLayout.JAVA_CHAR, NAME_CAPACITY);
@@ -122,7 +155,7 @@ final class WindowsAccounts {
         }
     }
 
-    /** A function of the Windows API throws no exception, so only a fault of the JVM can come out of the call. */
+    /** A function of the Windows API throws no exception, so only a fault of the JVM can cause one here. */
     private static Object invoke(MethodHandle function, Object... arguments) {
         try {
             return function.invokeWithArguments(arguments);
@@ -135,7 +168,9 @@ final class WindowsAccounts {
 
     /** The functions load at the first call, because Linux and macOS have no advapi32. */
     private record NativeFunctions(MethodHandle convertStringSidToSid, MethodHandle lookupAccountSid,
-                                   MethodHandle localFree) {
+                                   MethodHandle localFree, MethodHandle getCurrentProcess,
+                                   MethodHandle openProcessToken, MethodHandle getTokenInformation,
+                                   MethodHandle closeHandle) {
 
         private static NativeFunctions loaded;
 
@@ -151,7 +186,16 @@ final class WindowsAccounts {
                                         ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
                                         ValueLayout.ADDRESS, ValueLayout.ADDRESS)),
                         findFunction(kernel32, "LocalFree",
-                                FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS)));
+                                FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS)),
+                        findFunction(kernel32, "GetCurrentProcess", FunctionDescriptor.of(ValueLayout.ADDRESS)),
+                        findFunction(advapi32, "OpenProcessToken",
+                                FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
+                                        ValueLayout.ADDRESS)),
+                        findFunction(advapi32, "GetTokenInformation",
+                                FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
+                                        ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS)),
+                        findFunction(kernel32, "CloseHandle",
+                                FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS)));
             }
             return loaded;
         }

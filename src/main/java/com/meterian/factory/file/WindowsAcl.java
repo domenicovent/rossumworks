@@ -9,16 +9,18 @@ import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.UserPrincipal;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The ACL of a private file or folder on Windows: one entry for the owner, and no inherited entry. The JDK writes
- * an ACL with the inheritance of the parent turned off. Inside a private folder, Windows keeps the entry of the
+ * an ACL that does not inherit the entries of the parent. Inside a private folder, Windows keeps the entry of the
  * owner as an inherited entry, because it is equal to the entry that the private folder gives.
  */
 final class WindowsAcl {
@@ -34,13 +36,13 @@ final class WindowsAcl {
     static void createPrivateDirectory(Path directory) throws IOException {
         List<AclEntry> ownerOnly = createOwnerOnlyAcl(true);
         Files.createDirectory(directory, createAclAttribute(ownerOnly));
-        readView(directory).setAcl(ownerOnly);
+        writeOwnerOnlyAcl(directory, ownerOnly);
     }
 
-    /** Replaces the ACL of the path, without a link, by one entry for the owner. */
+    /** Replaces the owner and the ACL of the path, without a link, by the current user only. */
     static void restrictToOwner(Path path) throws IOException {
         boolean isDirectory = Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS);
-        readView(path).setAcl(createOwnerOnlyAcl(isDirectory));
+        writeOwnerOnlyAcl(path, createOwnerOnlyAcl(isDirectory));
     }
 
     /** The current user owns the path, and each entry that applies to the path is for the current user. */
@@ -48,20 +50,31 @@ final class WindowsAcl {
         UserPrincipal currentUser = WindowsAccounts.currentUser();
         AclFileAttributeView view = readView(path);
         return view.getOwner().equals(currentUser)
-                && listEntriesOfOtherAccounts(view.getAcl(), Set.of(currentUser)).isEmpty();
+                && listEntriesOfOtherAccounts(view.getAcl(), Set.of(currentUser), WindowsAcl::appliesToThePath)
+                .isEmpty();
     }
 
-    /** The current user owns the folder, and no account other than SYSTEM and Administrators can open it. */
+    /**
+     * The folder is a real folder that the current user owns. No account other than SYSTEM and Administrators can
+     * open it, or gets an entry for the files that Windows later creates in it. A link or a junction is refused,
+     * because the check reads the ACL of the link and not of its target.
+     */
     static boolean isPrivate(Path folder) throws IOException {
+        if (!isRealFolder(folder)) {
+            return false;
+        }
         UserPrincipal currentUser = WindowsAccounts.currentUser();
         AclFileAttributeView view = readView(folder);
+        Set<UserPrincipal> trusted = collectTrustedAccounts(currentUser);
+        trusted.add(WindowsAccounts.creatorOwner());
         return view.getOwner().equals(currentUser)
-                && listEntriesOfOtherAccounts(view.getAcl(), listTrustedAccounts(currentUser)).isEmpty();
+                && listEntriesOfOtherAccounts(view.getAcl(), trusted, entry -> true).isEmpty();
     }
 
     /**
      * No other account can rename or replace the folder or an entry in it. The owner of a folder can always change
-     * its ACL, so the owner must be the current user or an account of Windows.
+     * its ACL, so the owner must be the current user or an account of Windows. An entry with rights that the JDK
+     * cannot read counts as an entry that can replace.
      */
     static boolean isProtectedFromOtherAccounts(Path folder) throws IOException {
         UserPrincipal currentUser = WindowsAccounts.currentUser();
@@ -70,36 +83,54 @@ final class WindowsAcl {
         if (!owner.equals(currentUser) && !WindowsAccounts.systemOwners().contains(owner)) {
             return false;
         }
-        return listEntriesOfOtherAccounts(view.getAcl(), listTrustedAccounts(currentUser)).stream()
-                .noneMatch(entry -> entry.permissions().stream().anyMatch(REPLACE_PERMISSIONS::contains));
+        return listEntriesOfOtherAccounts(view.getAcl(), collectTrustedAccounts(currentUser),
+                WindowsAcl::appliesToThePath).stream()
+                .noneMatch(entry -> entry.permissions().isEmpty()
+                        || entry.permissions().stream().anyMatch(REPLACE_PERMISSIONS::contains));
     }
 
-    private static Set<UserPrincipal> listTrustedAccounts(UserPrincipal currentUser) throws IOException {
+    private static boolean isRealFolder(Path folder) throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(folder, BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS);
+        return attributes.isDirectory() && !attributes.isSymbolicLink() && !attributes.isOther();
+    }
+
+    private static Set<UserPrincipal> collectTrustedAccounts(UserPrincipal currentUser) throws IOException {
         Set<UserPrincipal> trusted = new HashSet<>(WindowsAccounts.administrativeAccounts());
         trusted.add(currentUser);
         return trusted;
     }
 
     /** An entry that applies only to the children of the folder does not give access to the folder itself. */
-    private static List<AclEntry> listEntriesOfOtherAccounts(List<AclEntry> entries, Set<UserPrincipal> trusted) {
+    private static boolean appliesToThePath(AclEntry entry) {
+        return !entry.flags().contains(AclEntryFlag.INHERIT_ONLY);
+    }
+
+    private static List<AclEntry> listEntriesOfOtherAccounts(List<AclEntry> entries, Set<UserPrincipal> trusted,
+                                                             Predicate<AclEntry> isRelevant) {
         return entries.stream()
                 .filter(entry -> entry.type() == AclEntryType.ALLOW)
-                .filter(entry -> !entry.flags().contains(AclEntryFlag.INHERIT_ONLY))
-                .filter(entry -> !entry.permissions().isEmpty())
+                .filter(isRelevant)
                 .filter(entry -> !trusted.contains(entry.principal()))
                 .toList();
     }
 
+    private static void writeOwnerOnlyAcl(Path path, List<AclEntry> ownerOnly) throws IOException {
+        AclFileAttributeView view = readView(path);
+        view.setOwner(WindowsAccounts.currentUser());
+        view.setAcl(ownerOnly);
+    }
+
     /** The entry of a folder also goes to the files and folders that Windows later creates in it. */
     private static List<AclEntry> createOwnerOnlyAcl(boolean isDirectory) throws IOException {
-        AclEntry.Builder entry = AclEntry.newBuilder()
+        AclEntry.Builder entryBuilder = AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
                 .setPrincipal(WindowsAccounts.currentUser())
                 .setPermissions(EnumSet.allOf(AclEntryPermission.class));
         if (isDirectory) {
-            entry.setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT);
+            entryBuilder.setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT);
         }
-        return List.of(entry.build());
+        return List.of(entryBuilder.build());
     }
 
     private static FileAttribute<List<AclEntry>> createAclAttribute(List<AclEntry> entries) {

@@ -1,8 +1,10 @@
 package com.meterian.factory.file;
 
+import com.meterian.factory.process.OperatingSystem;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -56,8 +58,8 @@ public final class AtomicFileWriter {
             try {
                 Files.move(temporaryFile, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 return;
-            } catch (AccessDeniedException exception) {
-                if (!FilePermissions.isWindows() || System.nanoTime() > deadline) {
+            } catch (FileSystemException exception) {
+                if (!isRefusalOfWindows(exception) || System.nanoTime() > deadline) {
                     throw exception;
                 }
                 pauseBeforeTheNextMove(exception);
@@ -65,7 +67,13 @@ public final class AtomicFileWriter {
         }
     }
 
-    private static void pauseBeforeTheNextMove(AccessDeniedException refusal) throws InterruptedIOException {
+    /** The JDK gives the error "access denied" its own exception, and a sharing violation a plain one. */
+    private static boolean isRefusalOfWindows(FileSystemException exception) {
+        return OperatingSystem.isThisWindows() && (exception instanceof AccessDeniedException
+                || exception.getClass() == FileSystemException.class);
+    }
+
+    private static void pauseBeforeTheNextMove(FileSystemException refusal) throws InterruptedIOException {
         try {
             Thread.sleep(REPLACE_RETRY_PAUSE);
         } catch (InterruptedException exception) {

@@ -50,8 +50,8 @@ class AtomicFileWriterTest {
 
         AtomicFileWriter.write(file, "secret".getBytes(StandardCharsets.UTF_8), "rw-------");
 
-        assertThat(WindowsAccessControl.listAccounts(file)).containsOnly(WindowsAccessControl.currentUser());
-        assertThat(WindowsAccessControl.hasNoInheritedEntries(file)).isTrue();
+        assertThat(TestWindowsAcl.listAccounts(file)).containsOnly(TestWindowsAcl.currentUser());
+        assertThat(TestWindowsAcl.hasNoInheritedEntries(file)).isTrue();
     }
 
     /** The process opens the file without the share mode Delete, so Windows refuses to replace the file. */

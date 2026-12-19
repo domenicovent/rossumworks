@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.meterian.factory.file.WindowsAccessControl;
+import com.meterian.factory.file.TestWindowsAcl;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -69,18 +69,18 @@ class LiveFilesTest {
     void installCreatesANewLiveDirectoryAndItsParentsForTheOwnerOnlyOnWindows() throws Exception {
         new LiveFiles(temporaryDirectory.resolve("parent/child/live")).install();
 
-        for (String folder : List.of("live", "parent", "parent/child/live")) {
+        for (String folder : List.of("parent", "parent/child", "parent/child/live")) {
             Path path = temporaryDirectory.resolve(folder);
-            assertThat(WindowsAccessControl.listAccounts(path)).containsOnly(WindowsAccessControl.currentUser());
+            assertThat(TestWindowsAcl.listAccounts(path)).containsOnly(TestWindowsAcl.currentUser());
         }
-        assertThat(WindowsAccessControl.hasNoInheritedEntries(temporaryDirectory.resolve("parent"))).isTrue();
+        assertThat(TestWindowsAcl.hasNoInheritedEntries(temporaryDirectory.resolve("parent"))).isTrue();
     }
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
     void installRefusesALiveDirectoryThatOtherAccountsCanReadOnWindows() throws IOException {
         Path directory = Files.createDirectories(temporaryDirectory.resolve("shared"));
-        WindowsAccessControl.grantReadToUsers(directory);
+        TestWindowsAcl.grantReadToUsers(directory);
 
         assertThatThrownBy(() -> new LiveFiles(directory).install())
                 .isInstanceOf(IllegalStateException.class)
@@ -92,7 +92,7 @@ class LiveFilesTest {
     @EnabledOnOs(OS.WINDOWS)
     void installRefusesAParentThatOtherAccountsCanChangeOnWindows() throws IOException {
         Path parent = Files.createDirectories(temporaryDirectory.resolve("public-parent"));
-        WindowsAccessControl.grantToUsers(parent, AclEntryPermission.DELETE_CHILD);
+        TestWindowsAcl.grantToUsers(parent, AclEntryPermission.DELETE_CHILD);
 
         assertThatThrownBy(() -> new LiveFiles(parent.resolve("live")).install())
                 .isInstanceOf(IllegalStateException.class)
@@ -106,8 +106,8 @@ class LiveFilesTest {
         liveFiles.requestContinue(ISSUE_NUMBER);
 
         assertThat(liveFiles.isContinueRequested(ISSUE_NUMBER)).isTrue();
-        assertThat(WindowsAccessControl.listAccounts(liveFiles.continueMarker(ISSUE_NUMBER)))
-                .containsOnly(WindowsAccessControl.currentUser());
+        assertThat(TestWindowsAcl.listAccounts(liveFiles.continueMarker(ISSUE_NUMBER)))
+                .containsOnly(TestWindowsAcl.currentUser());
     }
 
     @Test

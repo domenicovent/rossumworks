@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
@@ -15,7 +16,7 @@ import java.util.EnumSet;
 import java.util.List;
 
 /** Reads and changes the ACL of a file in the Windows tests. */
-public final class WindowsAccessControl {
+public final class TestWindowsAcl {
 
     private static final String USERS_GROUP_SID = "S-1-5-32-545";
     private static final String PATH_VARIABLE = "FACTORY_ACL_PATH";
@@ -23,7 +24,7 @@ public final class WindowsAccessControl {
             + " Write-Output $acl.AreAccessRulesProtected;"
             + " Write-Output @($acl.Access | Where-Object { $_.IsInherited }).Count";
 
-    private WindowsAccessControl() {
+    private TestWindowsAcl() {
     }
 
     /** The accounts that the entries of the ACL name, in the order of the ACL. */
@@ -60,11 +61,24 @@ public final class WindowsAccessControl {
     /** Adds an entry with the permissions for the group Users. */
     public static void grantToUsers(Path path, AclEntryPermission first, AclEntryPermission... others)
             throws IOException {
-        AclEntry entry = AclEntry.newBuilder()
+        addEntry(path, AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
                 .setPrincipal(WindowsAccounts.lookupBySid(USERS_GROUP_SID))
                 .setPermissions(EnumSet.of(first, others))
-                .build();
+                .build());
+    }
+
+    /** Adds an entry that lets the group Users read the files and folders that Windows later creates in the folder. */
+    public static void grantReadOfTheChildrenToUsers(Path folder) throws IOException {
+        addEntry(folder, AclEntry.newBuilder()
+                .setType(AclEntryType.ALLOW)
+                .setPrincipal(WindowsAccounts.lookupBySid(USERS_GROUP_SID))
+                .setPermissions(AclEntryPermission.READ_DATA, AclEntryPermission.READ_ATTRIBUTES)
+                .setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT, AclEntryFlag.INHERIT_ONLY)
+                .build());
+    }
+
+    private static void addEntry(Path path, AclEntry entry) throws IOException {
         AclFileAttributeView view = readView(path);
         List<AclEntry> entries = new ArrayList<>(view.getAcl());
         entries.add(entry);

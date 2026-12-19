@@ -1,5 +1,6 @@
 package com.meterian.factory.file;
 
+import com.meterian.factory.process.OperatingSystem;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -23,7 +24,7 @@ public final class PrivateFolderRule {
      * open it.
      */
     public static boolean isPrivate(Path folder) throws IOException {
-        if (FilePermissions.isWindows()) {
+        if (OperatingSystem.isThisWindows()) {
             return WindowsAcl.isPrivate(folder);
         }
         int mode = readMode(folder);
@@ -37,13 +38,13 @@ public final class PrivateFolderRule {
      * On Windows: no other account can rename or replace the folder or an entry in it. The current user or an
      * account of Windows owns the folder.
      */
-    public static boolean isProtectedFromOtherAccounts(Path folder) throws IOException {
+    public static boolean isProtectedFromOtherAccountsOnWindows(Path folder) throws IOException {
         return WindowsAcl.isProtectedFromOtherAccounts(folder);
     }
 
     /** Reads the owner of the path, without a link. */
     public static boolean isOwnedByCurrentUser(Path path) throws IOException {
-        if (FilePermissions.isWindows()) {
+        if (OperatingSystem.isThisWindows()) {
             return Files.getOwner(path, LinkOption.NOFOLLOW_LINKS).equals(WindowsAccounts.currentUser());
         }
         int ownerId = (Integer) Files.getAttribute(path, "unix:uid", LinkOption.NOFOLLOW_LINKS);

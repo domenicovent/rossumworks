@@ -51,11 +51,11 @@ public final class LiveFiles {
                         "The live folder " + liveDirectory + " is a symbolic link. Use a real folder.");
             }
             verifyParentsArePrivate();
-            if (Files.exists(liveDirectory, LinkOption.NOFOLLOW_LINKS)) {
-                verifyLiveDirectoryIsPrivate();
-            } else {
+            if (!Files.exists(liveDirectory, LinkOption.NOFOLLOW_LINKS)) {
                 FilePermissions.createPrivateDirectories(liveDirectory);
+                verifyParentsArePrivate();
             }
+            verifyLiveDirectoryIsPrivate();
         } catch (IOException exception) {
             throw new UncheckedIOException("Cannot prepare the live folder " + liveDirectory, exception);
         }
@@ -64,7 +64,7 @@ public final class LiveFiles {
     /** Another user must not rename or replace the live folder, or a folder above it. A link is judged by its target. */
     private void verifyParentsArePrivate() throws IOException {
         for (Path parent = findNearestExistingParent().toRealPath(); parent != null; parent = parent.getParent()) {
-            if (isWindows()) {
+            if (OperatingSystem.isThisWindows()) {
                 verifyParentIsProtectedOnWindows(parent);
             } else {
                 verifyParentIsSafeOnPosix(parent);
@@ -83,11 +83,10 @@ public final class LiveFiles {
     }
 
     private static void verifyParentIsProtectedOnWindows(Path parent) throws IOException {
-        if (!PrivateFolderRule.isProtectedFromOtherAccounts(parent)) {
+        if (!PrivateFolderRule.isProtectedFromOtherAccountsOnWindows(parent)) {
             throw new IllegalStateException("Other accounts can change the folder " + parent
-                    + ", or another account owns it. Remove the permissions Delete, Delete subfolders and files,"
-                    + " Change permissions, and Take ownership of the other accounts, or choose a"
-                    + " live-directory in a private folder.");
+                    + ", or another account owns it. Remove from the other accounts the permissions Delete,"
+                    + " Change permissions, and Take ownership. Or choose a live-directory in a private folder.");
         }
     }
 
@@ -106,11 +105,11 @@ public final class LiveFiles {
     }
 
     private void verifyLiveDirectoryIsPrivate() throws IOException {
-        if (isWindows()) {
+        if (OperatingSystem.isThisWindows()) {
             if (!PrivateFolderRule.isPrivate(liveDirectory)) {
                 throw new IllegalStateException("The live folder " + liveDirectory + " does not belong to the"
-                        + " current user, or other accounts can open it. Give the folder an ACL with only your"
-                        + " account, SYSTEM, and Administrators.");
+                        + " current user, or other accounts can open it. Give the folder an ACL with only the"
+                        + " current user, SYSTEM, and Administrators.");
             }
             return;
         }
@@ -124,10 +123,6 @@ public final class LiveFiles {
         return Files.getPosixFilePermissions(directory, LinkOption.NOFOLLOW_LINKS).stream()
                 .anyMatch(permission -> permission == PosixFilePermission.GROUP_WRITE
                         || permission == PosixFilePermission.OTHERS_WRITE);
-    }
-
-    private static boolean isWindows() {
-        return OperatingSystem.detect() == OperatingSystem.WINDOWS;
     }
 
     public Path pluginDirectory() {

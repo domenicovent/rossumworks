@@ -6,8 +6,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meterian.factory.file.PrivateFolderRule;
-import com.meterian.factory.file.WindowsAccessControl;
-import com.meterian.factory.process.OperatingSystem;
+import com.meterian.factory.file.TestWindowsAcl;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -49,17 +48,18 @@ class ApiKeyFilesTest {
 
         Path folder = workDirectory.resolve("credentials");
         for (Path path : List.of(folder, folder.resolve("api-key-helper.sh"), settings)) {
-            assertThat(WindowsAccessControl.readOwner(path)).isEqualTo(WindowsAccessControl.currentUser());
-            assertThat(WindowsAccessControl.listAccounts(path)).containsOnly(WindowsAccessControl.currentUser());
+            assertThat(TestWindowsAcl.readOwner(path)).isEqualTo(TestWindowsAcl.currentUser());
+            assertThat(TestWindowsAcl.listAccounts(path)).containsOnly(TestWindowsAcl.currentUser());
         }
-        assertThat(WindowsAccessControl.hasNoInheritedEntries(folder)).isTrue();
+        assertThat(TestWindowsAcl.hasNoInheritedEntries(folder)).isTrue();
     }
 
     @Test
     void theHelperPrintsTheKey() throws Exception {
         ApiKeyFiles.write(workDirectory, KEY);
 
-        Process process = new ProcessBuilder(createHelperCommand(workDirectory.resolve("credentials/api-key-helper.sh")))
+        Process process = new ProcessBuilder(
+                ApiKeyHelperCommand.create(workDirectory.resolve("credentials/api-key-helper.sh")))
                 .start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         process.waitFor();
@@ -147,18 +147,18 @@ class ApiKeyFilesTest {
     @EnabledOnOs(OS.WINDOWS)
     void makesAFolderThatExistsPrivateOnWindows() throws Exception {
         Path folder = Files.createDirectory(workDirectory.resolve("credentials"));
-        WindowsAccessControl.grantReadToUsers(folder);
+        TestWindowsAcl.grantReadToUsers(folder);
 
         ApiKeyFiles.write(workDirectory, KEY);
 
-        assertThat(WindowsAccessControl.listAccounts(folder)).containsOnly(WindowsAccessControl.currentUser());
-        assertThat(WindowsAccessControl.hasNoInheritedEntries(folder)).isTrue();
+        assertThat(TestWindowsAcl.listAccounts(folder)).containsOnly(TestWindowsAcl.currentUser());
+        assertThat(TestWindowsAcl.hasNoInheritedEntries(folder)).isTrue();
     }
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
     void refusesAWorkFolderThatOtherAccountsCanReadOnWindows() throws Exception {
-        WindowsAccessControl.grantReadToUsers(workDirectory);
+        TestWindowsAcl.grantReadToUsers(workDirectory);
 
         assertThatThrownBy(() -> ApiKeyFiles.write(workDirectory, KEY))
                 .isInstanceOf(IOException.class)
@@ -191,14 +191,6 @@ class ApiKeyFilesTest {
         return identity.groupId() == (Integer) Files.getAttribute(folder, "unix:gid", LinkOption.NOFOLLOW_LINKS)
                 && identity.userName().equals(Files.readAttributes(folder, PosixFileAttributes.class,
                         LinkOption.NOFOLLOW_LINKS).group().getName());
-    }
-
-    /** Windows cannot start a shell script directly, so there the sh of Git for Windows runs it. */
-    private static List<String> createHelperCommand(Path helper) {
-        if (OperatingSystem.detect() == OperatingSystem.WINDOWS) {
-            return List.of("sh", helper.toString());
-        }
-        return List.of(helper.toString());
     }
 
     private static String permissionsOf(Path path) throws IOException {
