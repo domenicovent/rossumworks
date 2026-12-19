@@ -5,15 +5,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meterian.factory.file.WindowsAccessControl;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -58,6 +62,52 @@ class LiveFilesTest {
 
         assertThat(permissionsOf(temporaryDirectory.resolve("parent"))).isEqualTo("rwx------");
         assertThat(permissionsOf(temporaryDirectory.resolve("parent/child/live"))).isEqualTo("rwx------");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void installCreatesANewLiveDirectoryAndItsParentsForTheOwnerOnlyOnWindows() throws Exception {
+        new LiveFiles(temporaryDirectory.resolve("parent/child/live")).install();
+
+        for (String folder : List.of("live", "parent", "parent/child/live")) {
+            Path path = temporaryDirectory.resolve(folder);
+            assertThat(WindowsAccessControl.listAccounts(path)).containsOnly(WindowsAccessControl.currentUser());
+        }
+        assertThat(WindowsAccessControl.hasNoInheritedEntries(temporaryDirectory.resolve("parent"))).isTrue();
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void installRefusesALiveDirectoryThatOtherAccountsCanReadOnWindows() throws IOException {
+        Path directory = Files.createDirectories(temporaryDirectory.resolve("shared"));
+        WindowsAccessControl.grantReadToUsers(directory);
+
+        assertThatThrownBy(() -> new LiveFiles(directory).install())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(directory.toString())
+                .hasMessageContaining("other accounts can open it");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void installRefusesAParentThatOtherAccountsCanChangeOnWindows() throws IOException {
+        Path parent = Files.createDirectories(temporaryDirectory.resolve("public-parent"));
+        WindowsAccessControl.grantToUsers(parent, AclEntryPermission.DELETE_CHILD);
+
+        assertThatThrownBy(() -> new LiveFiles(parent.resolve("live")).install())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(parent.toRealPath().toString())
+                .hasMessageContaining("live-directory in a private folder");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void requestContinueWritesAMarkerForTheOwnerOnlyOnWindows() throws IOException {
+        liveFiles.requestContinue(ISSUE_NUMBER);
+
+        assertThat(liveFiles.isContinueRequested(ISSUE_NUMBER)).isTrue();
+        assertThat(WindowsAccessControl.listAccounts(liveFiles.continueMarker(ISSUE_NUMBER)))
+                .containsOnly(WindowsAccessControl.currentUser());
     }
 
     @Test

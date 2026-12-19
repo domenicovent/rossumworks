@@ -31,6 +31,12 @@ extension of `PATHEXT`, so the name `claude` finds `claude.exe`. The worker does
 On Windows, the subscription has no live mode yet. The board shows no live buttons. An issue that needs a live
 conversation waits in "Waits for you", as with an API key.
 
+On Windows, the private folders and the private files of the worker get an ACL with only your account, in
+place of the mode `0700` or `0600`. When the worker creates a work folder or a live folder, it gives the folder
+this ACL. This is also true outside your user profile, for example on `D:\`. A work folder that exists must
+belong to you, and only your account, SYSTEM, and Administrators can open it. Other accounts must not be able to
+delete, rename, or take the folders above the live folder.
+
 ## Install the factory
 
 1. Prepare the provider of the `claude` sessions:

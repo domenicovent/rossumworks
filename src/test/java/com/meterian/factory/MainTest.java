@@ -14,6 +14,7 @@ import com.meterian.factory.definition.DefinitionChoice;
 import com.meterian.factory.definition.DefinitionLookup;
 import com.meterian.factory.events.EventsFile;
 import com.meterian.factory.events.FactoryVersion;
+import com.meterian.factory.file.FilePermissions;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.github.Issue;
 import com.meterian.factory.process.OperatingSystem;
@@ -48,7 +49,6 @@ import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -237,8 +237,7 @@ class MainTest {
     }
 
     private Path writeApiKeyConfiguration() throws IOException {
-        Files.createDirectory(temporaryDirectory.resolve("work"),
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        FilePermissions.createPrivateDirectory(temporaryDirectory.resolve("work"));
         Path file = temporaryDirectory.resolve("api-key.yaml");
         Files.writeString(file, """
                 repository: MeterianHQ/sample

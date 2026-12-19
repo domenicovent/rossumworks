@@ -49,7 +49,8 @@ commands of the agent and the build cannot read the key from their environment.
 The sessions get the key from a small script:
 
 - At start, the worker writes two files in `<work folder>/credentials`: `api-key-helper.sh` and
-  `api-key-settings.json`. Only you can read them.
+  `api-key-settings.json`. Only you can read them. On Windows, the folder and the files get an ACL with only
+  your account. The work folder must belong to you, and only your account, SYSTEM, and Administrators can open it.
 - `api-key-helper.sh` prints the key.
 - `api-key-settings.json` names this script as the `apiKeyHelper` of `claude`.
 - Each session gets `--settings <path of api-key-settings.json>`, so `claude` runs the script to get the key.
