@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.meterian.factory.definition.BuildDefinition;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -20,23 +20,19 @@ class BuildRunnerTest {
     Path worktree;
 
     @Test
-    void stopBuildEndsTheRunningBuildOfTheWorktree() throws Exception {
+    void stopBuildEndsTheRunningBuildOfTheWorktreeWithAllItsProcesses() throws Exception {
         BuildRunner runner = new BuildRunner();
-        Path started = worktree.resolve("started");
         CompletableFuture<BuildOutcome> running = CompletableFuture.supplyAsync(
-                () -> runner.run(worktree, target("touch " + started + "; sleep 60", Map.of())));
-        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
-        while (!running.isDone() && System.nanoTime() < deadline) {
-            if (Files.exists(started)) {
-                runner.stopBuild(worktree);
-            }
-            Thread.sleep(50);
-        }
+                () -> runner.run(worktree, target("sleep 60 & touch started; wait", Map.of())));
+        waitForFile(worktree.resolve("started"));
+        List<ProcessHandle> childProcessesOfTheTest = ProcessHandle.current().descendants().toList();
 
-        BuildOutcome outcome = running.get(1, TimeUnit.SECONDS);
+        runner.stopBuild(worktree);
 
+        BuildOutcome outcome = running.get(5, TimeUnit.SECONDS);
         assertTrue(outcome.stopped());
         assertFalse(outcome.passed());
+        assertAllEnded(childProcessesOfTheTest);
     }
 
     @Test
@@ -110,23 +106,28 @@ class BuildRunnerTest {
     }
 
     @Test
-    void endsTheBuildWhenTheCallingThreadIsInterrupted() throws Exception {
-        Path pidFile = worktree.resolve("build.pid");
+    void endsTheBuildWithAllItsProcessesWhenTheCallingThreadIsInterrupted() throws Exception {
         CompletableFuture<BuildOutcome> running = new CompletableFuture<>();
         Thread caller = Thread.ofVirtual().start(() -> running.complete(new BuildRunner().run(worktree,
-                target("echo $$ > build.pid.partial; mv build.pid.partial build.pid; sleep 30", Map.of()))));
-        waitForFile(pidFile);
-        long pid = Long.parseLong(Files.readString(pidFile).trim());
+                target("sleep 30 & touch started; wait", Map.of()))));
+        waitForFile(worktree.resolve("started"));
+        List<ProcessHandle> childProcessesOfTheTest = ProcessHandle.current().descendants().toList();
 
         caller.interrupt();
 
         BuildOutcome outcome = running.get(5, TimeUnit.SECONDS);
         assertFalse(outcome.passed());
         assertEquals("The build was interrupted.", outcome.outputTail());
-        for (int attempt = 0; attempt < 40 && ProcessHandle.of(pid).isPresent(); attempt++) {
-            Thread.sleep(50);
-        }
-        assertFalse(ProcessHandle.of(pid).isPresent());
+        assertAllEnded(childProcessesOfTheTest);
+    }
+
+    @Test
+    void runsACommandWithTheSyntaxOfSh() {
+        BuildOutcome outcome = new BuildRunner().run(worktree,
+                target("for word in a b; do printf '%s' \"$word\" >> words; done; test \"$(cat words)\" = ab",
+                        Map.of()));
+
+        assertTrue(outcome.passed(), outcome.outputTail());
     }
 
     @Test
@@ -147,6 +148,15 @@ class BuildRunnerTest {
                 BuildSettings.combine(build, Map.of("LANG", "C.utf8")));
 
         assertTrue(outcome.passed());
+    }
+
+    /** The tests run one after the other, so the child processes of the test are the processes of the build. */
+    private void assertAllEnded(List<ProcessHandle> processes) throws InterruptedException {
+        assertFalse(processes.isEmpty());
+        for (int attempt = 0; attempt < 40 && processes.stream().anyMatch(ProcessHandle::isAlive); attempt++) {
+            Thread.sleep(50);
+        }
+        assertTrue(processes.stream().noneMatch(ProcessHandle::isAlive));
     }
 
     private void waitForFile(Path file) throws InterruptedException {

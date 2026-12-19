@@ -3,9 +3,9 @@ package com.meterian.factory.process;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,6 @@ import org.junit.jupiter.api.condition.OS;
 class ProcessGroupLauncherTest {
 
     private static final String PATH = System.getenv("PATH");
-    private static final String NULL_DEVICE = OperatingSystem.detect() == OperatingSystem.WINDOWS ? "NUL" : "/dev/null";
     private static final String MISSING_LOCALE = "C.utf8";
     private static final String PRINT_PROCESS_GROUP = "ps -o pgid= -p $$";
     private static final ProcessGroupLauncher LINUX_LAUNCHER = new ProcessGroupLauncher(OperatingSystem.LINUX);
@@ -63,6 +62,19 @@ class ProcessGroupLauncherTest {
         EndedProcess process = run(WINDOWS_LAUNCHER, List.of("sh", "-c", "exit 7"), System.getenv());
 
         assertThat(process.exitCode()).isEqualTo(7);
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsTheArgumentsArriveWithNoChange() throws Exception {
+        List<String> arguments = List.of("a \"quoted\" word", "back\\slash", "end\\", "end with space\\",
+                "\\\"", "", "it's");
+        List<String> command = new ArrayList<>(List.of("sh", "-c", "printf '%s|' \"$@\"", "sh"));
+        command.addAll(arguments);
+
+        EndedProcess process = run(WINDOWS_LAUNCHER, command, System.getenv());
+
+        assertThat(process.output()).isEqualTo(String.join("|", arguments) + "|");
     }
 
     @Test
@@ -138,7 +150,7 @@ class ProcessGroupLauncherTest {
                                     Map<String, String> environment) throws IOException, InterruptedException {
         ProcessBuilder builder = launcher.prepare(command, environment);
         builder.redirectErrorStream(true);
-        builder.redirectInput(ProcessBuilder.Redirect.from(new File(NULL_DEVICE)));
+        builder.redirectInput(ProcessBuilder.Redirect.from(OperatingSystem.detect().nullDevice()));
         Process process = launcher.start(builder);
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         return new EndedProcess(process.pid(), process.waitFor(), output);
