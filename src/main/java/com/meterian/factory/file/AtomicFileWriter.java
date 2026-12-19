@@ -1,10 +1,6 @@
 package com.meterian.factory.file;
 
-import com.meterian.factory.process.OperatingSystem;
 import java.io.IOException;
-import java.io.InterruptedIOException;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -15,7 +11,6 @@ import java.util.Arrays;
 public final class AtomicFileWriter {
 
     private static final Duration REPLACE_RETRY_TIME = Duration.ofSeconds(3);
-    private static final Duration REPLACE_RETRY_PAUSE = Duration.ofMillis(50);
 
     private AtomicFileWriter() {
     }
@@ -53,36 +48,8 @@ public final class AtomicFileWriter {
 
     /** Windows refuses to replace a file that another process holds open, so the move tries again for a short time. */
     private static void moveInPlace(Path temporaryFile, Path file) throws IOException {
-        long deadline = System.nanoTime() + REPLACE_RETRY_TIME.toNanos();
-        while (true) {
-            try {
-                Files.move(temporaryFile, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                return;
-            } catch (FileSystemException exception) {
-                if (!isRefusalOfWindows(exception) || System.nanoTime() > deadline) {
-                    throw exception;
-                }
-                pauseBeforeTheNextMove(exception);
-            }
-        }
-    }
-
-    /** The JDK gives the error "access denied" its own exception, and a sharing violation a plain one. */
-    private static boolean isRefusalOfWindows(FileSystemException exception) {
-        return OperatingSystem.isThisWindows() && (exception instanceof AccessDeniedException
-                || exception.getClass() == FileSystemException.class);
-    }
-
-    private static void pauseBeforeTheNextMove(FileSystemException refusal) throws InterruptedIOException {
-        try {
-            Thread.sleep(REPLACE_RETRY_PAUSE);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            InterruptedIOException interruption = new InterruptedIOException(
-                    "The replacement of " + refusal.getOtherFile() + " stopped: " + refusal.getMessage());
-            interruption.initCause(refusal);
-            throw interruption;
-        }
+        WindowsRefusalRetry.run(() -> Files.move(temporaryFile, file, StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING), REPLACE_RETRY_TIME);
     }
 
     /** After a successful move the temporary file is gone, so this deletes only what a failure leaves. */
