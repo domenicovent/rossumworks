@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 class LiveFilesTest {
 
     private static final int ISSUE_NUMBER = 7;
+    private static final String NO_LIVE_MODE_ON_WINDOWS = "Windows has no live mode yet, and the hook needs jq.";
 
     @TempDir
     Path temporaryDirectory;
@@ -248,6 +249,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookWritesTheMarkerAndBlocksTheContinueCommand() throws Exception {
         int exitCode = runHook("{\"prompt\":\"/factory:continue\"}");
 
@@ -256,6 +258,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookAcceptsASpaceAfterTheCommand() throws Exception {
         int exitCode = runHook("{\"prompt\":\"/factory:continue \"}");
 
@@ -264,6 +267,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookAcceptsBlanksBeforeTheCommand() throws Exception {
         int exitCode = runHook("{\"prompt\":\"  /factory:continue\"}");
 
@@ -272,6 +276,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookLetsAnotherPromptPass() throws Exception {
         int exitCode = runHook("{\"prompt\":\"What is the plan?\"}");
 
@@ -280,6 +285,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookIgnoresTheCommandInsideASentence() throws Exception {
         int exitCode = runHook("{\"prompt\":\"please /factory:continue\"}");
 
@@ -288,6 +294,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookLetsAnInputThatIsNotJsonPass() throws Exception {
         int exitCode = runHook("this is not JSON");
 
@@ -309,6 +316,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
     void theHookCommandOfTheSettingsWorksInADirectoryWithASpace() throws Exception {
         LiveFiles spacedLiveFiles = new LiveFiles(temporaryDirectory.resolve("live files"));
         spacedLiveFiles.install();
