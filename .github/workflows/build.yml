@@ -40,7 +40,7 @@ jobs:
           path: target/surefire-reports/
           retention-days: 7
 
-  # A required check, as the job build: a failure blocks a merge.
+  # The branch protection makes this job a required check, the same as the job build. A failure blocks a merge.
   windows:
     name: Build and test on Windows
     runs-on: windows-latest

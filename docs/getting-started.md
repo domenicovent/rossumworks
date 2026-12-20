@@ -16,7 +16,7 @@ You need the items in the "Requirements" section of the README. You also need th
 
 ### On Windows
 
-The worker works on native Windows 10 and 11 on x64, with the jar and without live mode. The worker does all
+The worker works on native Windows 10 and 11 on x64, with the jar and without the live mode. The worker does all
 the work of an issue, from the label `factory` to the merge. On Windows, you need these items in place of the
 list of the README:
 
@@ -29,7 +29,7 @@ At start, the worker checks that `claude`, `git`, and `sh` are on the `PATH`. It
 extension of `PATHEXT`, so the name `claude` finds `claude.exe`. The worker does not use `kill`, `tmux`, `jq`,
 `setsid`, or `perl` on Windows.
 
-On Windows, the subscription has no live mode. The board shows no live buttons. An issue that needs a live
+On Windows, the subscription has no live mode. The board shows no buttons Terminal and Browser. An issue that needs a live
 conversation waits in "Waits for you", as with an API key.
 
 On Windows, the private folders and the private files of the worker get an ACL with only your account, in

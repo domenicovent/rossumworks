@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 class GatekeeperTest {
 
     private static final String BRANCH = "factory/issue-7";
-    private static final String UNIX_INODE = "Only Linux and macOS have the unix:ino attribute of a file.";
+    private static final String ONLY_UNIX_HAS_AN_INODE = "Only Linux and macOS have the unix:ino attribute of a file.";
 
     @TempDir
     Path temporaryDirectory;
@@ -196,7 +196,7 @@ class GatekeeperTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_INODE)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = ONLY_UNIX_HAS_AN_INODE)
     void keepsTheFileOfAnUpToDateHook() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
         Object inodeBefore = Files.getAttribute(hook, "unix:ino");
@@ -207,7 +207,7 @@ class GatekeeperTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_INODE)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = ONLY_UNIX_HAS_AN_INODE)
     void replacesAnOldHookWithANewFile() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
         Files.writeString(hook, "#!/bin/sh\nexit 0\n");

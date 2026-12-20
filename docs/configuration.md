@@ -24,7 +24,7 @@ The file holds only the facts of the machine of the worker:
 | `claude.command` | The `claude` command. The default is `claude`. |
 | `claude.disallowed-tools` | The tools that the sessions of an issue cannot use. The default list has `git push`, `git remote`, `git config`, `gh`, `ssh`, `scp`, `curl`, and `wget` in Bash, and `WebFetch` and `WebSearch`. |
 | `isolation.mode` | How the worker isolates the agent. The only mode now is `same-user`: the agent runs as your user. |
-| `live.terminal-command` | The terminal command of the live mode. See [Live mode](live-mode.md). The worker does not use it on Windows. |
+| `live.terminal-command` | The terminal command of the live mode. See [Live mode](live-mode.md). Windows has no live mode, so the worker does not use this key on Windows. |
 | `web` | The address, the port, and the password hash of the board. See [Web page](web-page.md). |
 
 ### On Windows
@@ -33,9 +33,9 @@ The file has the same keys on Windows. These rules are different:
 
 - The default work folder is in your user profile, for example `C:\Users\<user>\.rossumworks\<owner>-<name>`.
 - Write a folder with `/`, for example `D:/factory`. In a YAML text in double quotes, `\` starts an escape.
-- The work folder and the live folder get an ACL with only your account, in place of the mode `0700`.
+- The work folder and the live folder are [private folders](glossary.md). On Windows, a private folder has an
+  ACL with only your account.
 - `claude.command` finds a program with an extension of `PATHEXT`. Thus the default `claude` finds `claude.exe`.
-- Windows has no live mode, so the worker does not use `live.terminal-command`.
 
 See [Getting started](getting-started.md), section "On Windows".
 

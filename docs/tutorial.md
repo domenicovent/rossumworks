@@ -29,7 +29,7 @@ You need:
   [Providers](providers.md). The default is your Claude subscription, with a `claude` login.
 - The `gh` CLI. Run `gh auth login` to log in.
 - `git`, `kill`, `tmux`, `jq`, and `curl` on the `PATH`. Linux also needs `setsid`. macOS also needs `perl`, and
-  macOS includes it. Windows needs only `git` and the `sh` of Git for Windows. See
+  macOS includes it. On Windows, the worker needs only `git` and the `sh` of Git for Windows from this list. See
   [Getting started](getting-started.md), section "On Windows".
 
 For the subscription, do not set `ANTHROPIC_API_KEY`. For an API key, set `ANTHROPIC_API_KEY` to the key.
@@ -80,8 +80,8 @@ board is the web page of the factory.
    [releases](https://github.com/MeterianHQ/rossumworks/releases), for example
    `rossumworks-<version>-linux-x64` or `rossumworks-<version>-macos-arm64`, and make it executable. On a Mac,
    also remove the quarantine flag. See [The programs of a release](getting-started.md#the-programs-of-a-release).
-   On another machine, download `rossumworks-<version>.jar`. On Windows, get the jar as
-   [Install the factory on Windows](getting-started.md#install-the-factory-on-windows) tells.
+   On another machine, download `rossumworks-<version>.jar`. On Windows, do the steps of
+   [Install the factory on Windows](getting-started.md#install-the-factory-on-windows).
 2. Run `<path of the native program> create` in the clone. With the jar, run `java -jar <path of the jar> create`.
 3. Push Enter at each question to take the default answer. For an API key, do steps 4 and 5 also.
 4. For an API key, type `anthropic-api-key` at the question about the provider.
@@ -184,7 +184,7 @@ The script asks for a confirmation in each lesson. Read the titles. Type `y`.
 **Purpose.** You stop the work on an issue. Then you continue the work, or you start again.
 
 **Note.** A new card shows only "Block". A few seconds later, "Terminal" and "Browser" come below "Block". These
-buttons open a conversation with the agent. With an API key, the card has no such buttons.
+buttons open a conversation with the agent. With an API key, or on Windows, the card has no such buttons.
 
 **Steps.** Create the issue:
 
@@ -350,7 +350,7 @@ same time.
 | The message tells you that the factory needs commands on the `PATH`. | Install the commands that the message names. |
 | "Done" is empty after a restart of the worker. | This is normal. The board removes these cards at a restart. The issues and the PRs stay on GitHub. |
 | A terminal opens. | You pushed "Terminal". Type `/factory:continue` to end the conversation. |
-| The agent asks a question. | Push "Terminal" or "Browser" on the card. Answer the question. Then type `/factory:continue`. |
+| The agent asks a question. | Push "Terminal" or "Browser" on the card. Answer the question. Then type `/factory:continue`. With an API key, or on Windows, answer the question on GitHub. See [Providers](providers.md#no-live-mode). |
 | No card comes on the board. | Make sure that you merged the PR `factory/setup`. Make sure that the issue has no assignee. Read the top of the board and the output of the worker in its terminal. |
 | The output of the worker has a warning about the assignee. | Use an account that can write to the repository. |
 | The work waits for the usage window or for the daily budget. | A usage window is a period with a limit on the use of the subscription. Do not stop the worker. It continues when the limit permits it. See [Providers](providers.md). |

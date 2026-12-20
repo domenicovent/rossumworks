@@ -69,7 +69,7 @@ class LiveContextReaderTest {
     void aSymbolicLinkGivesNothing() throws IOException {
         Path target = claudeHome.resolve("target.jsonl");
         Files.writeString(target, assistantLine(1, 2, 3) + "\n");
-        Path sessionFile = createSessionFolder();
+        Path sessionFile = createFolderOfSessionFile();
         Files.createSymbolicLink(sessionFile, target);
 
         assertThat(reader().readTokensInUse(sessionId, WORKTREE)).isEmpty();
@@ -80,11 +80,11 @@ class LiveContextReaderTest {
     }
 
     private void writeSessionFile(String content) throws IOException {
-        Files.writeString(createSessionFolder(), content, StandardCharsets.UTF_8);
+        Files.writeString(createFolderOfSessionFile(), content, StandardCharsets.UTF_8);
     }
 
-    /** Creates the folder of the session file, and gives the path of the file. */
-    private Path createSessionFolder() throws IOException {
+    /** Gives the path of the session file, after it creates the folder of the file. */
+    private Path createFolderOfSessionFile() throws IOException {
         Path sessionFile = ClaudeSessionFile.locate(claudeHome, sessionId, WORKTREE);
         Files.createDirectories(sessionFile.getParent());
         return sessionFile;

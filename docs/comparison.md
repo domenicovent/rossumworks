@@ -194,9 +194,8 @@ hold the state.
 - **Limits:** Claude only, and one model for all sessions ([FAQ](faq.md)). GitHub only: no GitLab, Jira, or
   Linear ([FAQ](faq.md)). A machine must run the worker, and the documents do not recommend a cloud VM
   ([A worker on a cloud VM](cloud-worker.md)). On Windows, no native program and no live mode
-  ([Getting started](getting-started.md)). The agent works in a git
-  worktree on your machine, not in a container. The tool lists of `claude` limit its commands
-  ([Configuration](configuration.md)). One repository for each factory, and no budget for one issue
+  ([Getting started](getting-started.md)). The agent works in a git worktree on your machine, not in a
+  container. The tool lists of `claude` limit its commands ([Configuration](configuration.md)). One repository for each factory, and no budget for one issue
   ([FAQ](faq.md)). The use of a subscription from a script has a legal risk
   ([Legal considerations](legal-considerations.md)). It is the youngest tool on this page.
 
@@ -452,13 +451,13 @@ app, a CLI, or a web app. Remote computers of Factory can run the work
   graph.
 - **A small installation.** One native program, plus `claude`, `git`, `tmux`, `jq`, `curl`, and a `gh` login
   ([README](../README.md)). On Windows, the jar, Git for Windows, `claude`, and a `gh` login. Gas Town and
-  Open-Inspect need more parts. Fabro is also one program, but its
-  isolated sandboxes need Docker or Daytona.
+  Open-Inspect need more parts. Fabro is also one program, but its isolated sandboxes need Docker or Daytona.
 - **A personal subscription.** The worker uses the unmodified `claude` CLI with your own login. Zeroshot,
   Machinist, Ouroboros, Gas Town, Gas City, and SWE-AF also can use your agent login.
 - **Live mode, with the subscription only.** You can talk to the agent of an issue in a live conversation. The
-  API key provider has no live mode, and Windows has no live mode ([Live mode](live-mode.md)). This is not unique: Fabro and Zeroshot let you
-  steer a running agent, and Open-Inspect and Factory have interactive sessions.
+  API key provider has no live mode, and Windows has no live mode ([Live mode](live-mode.md)). This is not
+  unique: Fabro and Zeroshot let you steer a running agent, and Open-Inspect and Factory have interactive
+  sessions.
 
 ### Weak
 
@@ -467,8 +466,8 @@ app, a CLI, or a web app. Remote computers of Factory can run the work
 - **GitHub only.** RossumWorks does not read GitLab, Jira, or Linear. Symphony, Loki Mode, Zeroshot,
   Machinist, Open-Inspect, Open SWE, and Factory read more trackers or git hosts.
 - **A machine must run the worker.** There is no hosted option. The documents do not recommend a cloud VM.
-  On Windows, the worker runs with the jar and without live mode. Fabro, Loki Mode, Zeroshot, Machinist, Open-Inspect, Open SWE, Gas City, and SWE-AF
-  can run on a server, in Docker, or in the cloud. Factory and the zeroshot Platform are hosted services.
+  On Windows, the worker runs with the jar and without the live mode. Fabro, Loki Mode, Zeroshot, Machinist,
+  Open-Inspect, Open SWE, Gas City, and SWE-AF can run on a server, in Docker, or in the cloud. Factory and the zeroshot Platform are hosted services.
   AI-DLC also supports Windows, and Ouroboros supports it as experimental.
 - **Weaker isolation.** The agent works in a git worktree on your machine, as your user. Fabro, Loki Mode,
   Zeroshot, Machinist, Open-Inspect, Open SWE, Gas Town, and Gas City can run agents in containers, VMs, or
