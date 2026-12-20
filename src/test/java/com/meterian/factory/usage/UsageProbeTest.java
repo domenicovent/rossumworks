@@ -3,6 +3,8 @@ package com.meterian.factory.usage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.meterian.factory.agent.UsageWindow;
+import com.meterian.factory.process.OperatingSystem;
+import com.meterian.factory.testing.WindowsCommandFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -129,6 +131,9 @@ class UsageProbeTest {
     private Path writeFakeClaude(String body) throws IOException {
         Path script = temporaryDirectory.resolve("claude");
         Files.writeString(script, "#!/bin/sh\n" + body);
+        if (OperatingSystem.isThisWindows()) {
+            return WindowsCommandFiles.write(temporaryDirectory.resolve("claude.cmd"), script);
+        }
         Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
         return script;
     }

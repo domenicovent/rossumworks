@@ -3,7 +3,9 @@ package com.meterian.factory.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.meterian.factory.testing.ShellPaths;
 import com.meterian.factory.testing.TestTools;
+import com.meterian.factory.testing.WindowsCommandFiles;
 import com.meterian.factory.configuration.ClaudeSettings;
 import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.provider.ApiKeyProvider;
@@ -388,30 +390,21 @@ class ClaudeAgentRunnerTest {
         Path wrapper = directory.resolve(wrapperName + ".sh");
         StringBuilder script = new StringBuilder("#!/bin/sh\n");
         Map<String, String> variables = new TreeMap<>(options);
-        variables.put("FAKE_CLAUDE_STREAM", toShellPath(streamFile));
-        variables.put("FAKE_CLAUDE_ARGUMENTS", toShellPath(directory.resolve("arguments.txt")));
-        variables.put("FAKE_CLAUDE_ENVIRONMENT", toShellPath(directory.resolve("environment.txt")));
-        variables.put("FAKE_CLAUDE_PROMPT", toShellPath(directory.resolve("prompt.txt")));
-        variables.put("FAKE_CLAUDE_CHILD_PID_FILE", toShellPath(directory.resolve("child.pid")));
+        variables.put("FAKE_CLAUDE_STREAM", ShellPaths.toForwardSlashes(streamFile));
+        variables.put("FAKE_CLAUDE_ARGUMENTS", ShellPaths.toForwardSlashes(directory.resolve("arguments.txt")));
+        variables.put("FAKE_CLAUDE_ENVIRONMENT", ShellPaths.toForwardSlashes(directory.resolve("environment.txt")));
+        variables.put("FAKE_CLAUDE_PROMPT", ShellPaths.toForwardSlashes(directory.resolve("prompt.txt")));
+        variables.put("FAKE_CLAUDE_CHILD_PID_FILE", ShellPaths.toForwardSlashes(directory.resolve("child.pid")));
         variables.forEach((name, value) -> script.append("export ").append(name).append("='").append(value).append("'\n"));
-        script.append("exec sh '").append(toShellPath(fake)).append("' \"$@\"\n");
+        script.append("exec sh '").append(ShellPaths.toForwardSlashes(fake)).append("' \"$@\"\n");
         Files.writeString(wrapper, script);
         if (OperatingSystem.detect() == OperatingSystem.WINDOWS) {
-            return new ClaudeSettings(writeWindowsCommand(wrapperName, wrapper).toString(),
+            Path commandFile = WindowsCommandFiles.write(directory.resolve(wrapperName + ".cmd"), wrapper);
+            return new ClaudeSettings(commandFile.toString(),
                     ClaudeSettings.DEFAULT_DISALLOWED_TOOLS);
         }
         Files.setPosixFilePermissions(wrapper, PosixFilePermissions.fromString("rwxr-xr-x"));
         return new ClaudeSettings(wrapper.toString(), ClaudeSettings.DEFAULT_DISALLOWED_TOOLS);
     }
 
-    /** Windows cannot start an sh script directly, so a command file gives the script to the sh of Git for Windows. */
-    private Path writeWindowsCommand(String wrapperName, Path wrapper) throws IOException {
-        return Files.writeString(directory.resolve(wrapperName + ".cmd"),
-                "@sh \"" + toShellPath(wrapper) + "\" %*\r\n");
-    }
-
-    /** The sh of Git for Windows reads a path with forward slashes. */
-    private static String toShellPath(Path file) {
-        return file.toString().replace('\\', '/');
-    }
 }
