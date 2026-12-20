@@ -143,6 +143,26 @@
     </build>
 
     <profiles>
+        <!-- Git and sh start slowly on Windows, so three JVMs run the tests there, with worker and workflow first. -->
+        <profile>
+            <id>windows-tests</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <forkCount>3</forkCount>
+                            <runOrder>reversealphabetical</runOrder>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <!-- Builds the native program target/rossumworks with GraalVM, and runs the native tests *IT on it. -->
         <profile>
             <id>native</id>

@@ -5,9 +5,8 @@ import static com.meterian.factory.testing.DefinitionCommits.builtInWithBuild;
 import static com.meterian.factory.testing.DefinitionCommits.commitDefinition;
 import static com.meterian.factory.testing.DefinitionCommits.mainFileFor;
 import static com.meterian.factory.testing.DefinitionFolders.writeDefinitionFolder;
-import static com.meterian.factory.testing.TemporaryRepository.createBare;
-import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
+import static com.meterian.factory.testing.ShellPaths.quote;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
@@ -22,7 +21,6 @@ import com.meterian.factory.configuration.FactoryConfiguration;
 import com.meterian.factory.configuration.IsolationMode;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.configuration.WorkerLimits;
-import com.meterian.factory.git.Gatekeeper;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.git.ProcessGit;
 import com.meterian.factory.definition.DefinitionCopies;
@@ -48,6 +46,7 @@ import com.meterian.factory.state.StatusComment;
 import com.meterian.factory.state.Verdict;
 import com.meterian.factory.state.ActionType;
 import com.meterian.factory.testing.CollectedEvents;
+import com.meterian.factory.testing.FactoryRepositories;
 import com.meterian.factory.testing.FakeAgentRunner;
 import com.meterian.factory.testing.FakeGitHubClient;
 import com.meterian.factory.testing.FakeLiveSessions;
@@ -141,16 +140,11 @@ class WorkerTest {
 
     @BeforeEach
     void createRepositoriesAndIssue() {
-        Path origin = createBare(temporaryDirectory.resolve("origin.git"));
-        clone = createClone(origin, temporaryDirectory.resolve("work").resolve("repository"));
-        Path githubRepository = createBare(temporaryDirectory.resolve("github.git"));
-        Path gatekeeper = temporaryDirectory.resolve("gatekeeper.git");
-        String targetUrl = createRepositoryName().sshUrl();
-        Gatekeeper.ensure(gatekeeper, targetUrl);
-        // The gatekeeper forwards to the local "github" repository, not to the network.
-        run(gatekeeper, "config", "url." + githubRepository + ".insteadOf", targetUrl);
+        FactoryRepositories repositories =
+                FactoryRepositories.createIn(temporaryDirectory, createRepositoryName().sshUrl());
+        clone = repositories.workerClone();
         gitHub.setAuthenticatedLogin(WORKER_LOGIN);
-        gitHub.readPullRequestHeadsFrom(githubRepository);
+        gitHub.readPullRequestHeadsFrom(repositories.githubRepository());
         addLabeledIssue(ISSUE);
     }
 
@@ -238,6 +232,16 @@ class WorkerTest {
             assertThat(Instant.now()).isBefore(deadline);
             Thread.sleep(20);
         }
+    }
+
+    /** The build creates the start file, then runs until a stop ends it. */
+    private static String createLongBuild(Path startFile) {
+        return "touch " + quote(startFile) + "; sleep 60";
+    }
+
+    /** The build creates the start file, then runs until the end file exists. */
+    private static String createBuildThatWaitsFor(Path startFile, Path endFile) {
+        return "touch " + quote(startFile) + "; while [ ! -f " + quote(endFile) + " ]; do sleep 0.05; done";
     }
 
     private Optional<IssueRecord> readRecord(int issueNumber) {
@@ -1143,7 +1147,7 @@ class WorkerTest {
     @Test
     void aBlockStopsTheRunningBuild() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + started + "; sleep 60";
+        buildCommand = createLongBuild(started);
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(),
                 createConfiguration(2, Duration.ofSeconds(60)));
         worker.pollOnce();
@@ -1163,7 +1167,7 @@ class WorkerTest {
     @Test
     void shutDownStopsTheRunningBuild() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + started + "; sleep 60";
+        buildCommand = createLongBuild(started);
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(),
                 createConfiguration(2, Duration.ofSeconds(60)));
         worker.pollOnce();
@@ -2127,7 +2131,7 @@ class WorkerTest {
     @Test
     void enterStopsTheRunningBuildAndOpensTheConversation() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + started + "; sleep 60";
+        buildCommand = createLongBuild(started);
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(), 2);
         worker.pollOnce();
         waitUntil(() -> Files.exists(started));
@@ -2863,7 +2867,7 @@ class WorkerTest {
             reassignToAlice();
             awaitQuietly(pollSawTheNewAssignee);
         });
-        Worker worker = createWorkerWithBuild(agent, "touch " + buildStarted);
+        Worker worker = createWorkerWithBuild(agent, "touch " + quote(buildStarted));
         worker.pollOnce();
         waitUntil(() -> gitHub.assigneesOf(ISSUE).contains(ALICE));
 
@@ -2883,7 +2887,7 @@ class WorkerTest {
     void buildPushRefusedEndsTheLoopWithoutABlock() throws InterruptedException, IOException {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         Path buildMayEnd = temporaryDirectory.resolve("build-may-end");
-        String waitingBuild = "touch " + buildStarted + "; while [ ! -f " + buildMayEnd + " ]; do sleep 0.05; done";
+        String waitingBuild = createBuildThatWaitsFor(buildStarted, buildMayEnd);
         Worker worker = createWorkerWithBuild(new FakeAgentRunner().thenChangeFile(), waitingBuild);
         worker.pollOnce();
         waitUntil(() -> Files.exists(buildStarted));
@@ -2924,7 +2928,7 @@ class WorkerTest {
     void losingBuildDoesNotRemoveTheApprovalOfTheNewOwner() throws InterruptedException, IOException {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         Path buildMayEnd = temporaryDirectory.resolve("build-may-end");
-        String waitingBuild = "touch " + buildStarted + "; while [ ! -f " + buildMayEnd + " ]; do sleep 0.05; done";
+        String waitingBuild = createBuildThatWaitsFor(buildStarted, buildMayEnd);
         Worker worker = createWorkerWithBuild(new FakeAgentRunner().thenChangeFile(), waitingBuild);
         worker.pollOnce();
         waitUntil(() -> Files.exists(buildStarted));
@@ -3092,7 +3096,7 @@ class WorkerTest {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         gitHub.whenACommentEditContains("\"state\":\"build\"", this::reassignToAlice);
         FakeAgentRunner agent = new FakeAgentRunner().thenChangeFile();
-        Worker worker = createWorkerWithBuild(agent, "touch " + buildStarted);
+        Worker worker = createWorkerWithBuild(agent, "touch " + quote(buildStarted));
 
         worker.pollOnce();
         waitForTheLoops();

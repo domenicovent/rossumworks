@@ -1,9 +1,8 @@
 package com.meterian.factory.workflow;
 
 import static com.meterian.factory.testing.TemporaryRepository.commitFile;
-import static com.meterian.factory.testing.TemporaryRepository.createBare;
-import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
+import static com.meterian.factory.testing.ShellPaths.quote;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -19,7 +18,6 @@ import com.meterian.factory.configuration.FactoryConfiguration;
 import com.meterian.factory.configuration.IsolationMode;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.configuration.WorkerLimits;
-import com.meterian.factory.git.Gatekeeper;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.git.ProcessGit;
 import com.meterian.factory.github.CheckRun;
@@ -55,6 +53,7 @@ import com.meterian.factory.state.RiskLevel;
 import com.meterian.factory.state.StatusComment;
 import com.meterian.factory.state.Verdict;
 import com.meterian.factory.testing.DefinitionCommits;
+import com.meterian.factory.testing.FactoryRepositories;
 import com.meterian.factory.testing.FakeAgentRunner;
 import com.meterian.factory.testing.FakeGitHubClient;
 import com.meterian.factory.testing.FakeLiveSessions;
@@ -111,14 +110,11 @@ class IssueWorkflowTest {
 
     @BeforeEach
     void createRepositoriesAndIssue() {
-        origin = createBare(temporaryDirectory.resolve("origin.git"));
-        clone = createClone(origin, temporaryDirectory.resolve("work").resolve("repository"));
-        githubRepository = createBare(temporaryDirectory.resolve("github.git"));
-        Path gatekeeper = temporaryDirectory.resolve("gatekeeper.git");
-        String targetUrl = createRepositoryName().sshUrl();
-        Gatekeeper.ensure(gatekeeper, targetUrl);
-        // The gatekeeper forwards to the local "github" repository, not to the network.
-        run(gatekeeper, "config", "url." + githubRepository + ".insteadOf", targetUrl);
+        FactoryRepositories repositories =
+                FactoryRepositories.createIn(temporaryDirectory, createRepositoryName().sshUrl());
+        origin = repositories.origin();
+        clone = repositories.workerClone();
+        githubRepository = repositories.githubRepository();
         gitHub.setAuthenticatedLogin(WORKER_LOGIN);
         gitHub.readPullRequestHeadsFrom(githubRepository);
         gitHub.addIssue(ISSUE, "Change the greeting", "The greeting must change.");
@@ -235,7 +231,7 @@ class IssueWorkflowTest {
     }
 
     private String countTheBuilds() {
-        return "echo ran >> " + temporaryDirectory.resolve("builds.txt");
+        return "echo ran >> " + quote(temporaryDirectory.resolve("builds.txt"));
     }
 
     private long buildCount() throws IOException {
@@ -1560,9 +1556,10 @@ class IssueWorkflowTest {
     void mergesAtTheNextPollAfterTheBaseMovedAtEachMergeAttempt() throws CredentialMismatchException, IOException {
         Path armed = temporaryDirectory.resolve("armed");
         Path person = temporaryDirectory.resolve("person");
-        String build = "export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; if [ -e " + armed + " ]; then cd "
-                + person + " && git pull -q --ff-only origin main && git commit -q --allow-empty -m Person"
-                + " && git push -q origin main; fi";
+        String moveTheBaseScript = "cd " + quote(person) + " && git pull -q --ff-only origin main"
+                + " && git commit -q --allow-empty -m Person && git push -q origin main";
+        String build = "export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; if [ -e " + quote(armed) + " ]; then "
+                + moveTheBaseScript + "; fi";
         agent.thenChangeFile().thenApproveAllReviews().thenAssessRisk("low", true);
         IssueWorkflow workflow = createWorkflow(build);
         IssueRecord beforeMerge = advanceUntilState(workflow, queuedRecord(), "merge");
@@ -1601,7 +1598,7 @@ class IssueWorkflowTest {
     void mergesAtTheNextPollAfterAStoppedMergeBuild() throws Exception {
         Path armed = temporaryDirectory.resolve("armed");
         Path started = temporaryDirectory.resolve("started");
-        String build = "if [ -e " + armed + " ]; then touch " + started + "; sleep 60; fi";
+        String build = "if [ -e " + quote(armed) + " ]; then touch " + quote(started) + "; sleep 60; fi";
         agent.thenChangeFile().thenApproveAllReviews().thenAssessRisk("low", true);
         IssueWorkflow workflow = createWorkflow(build);
         IssueRecord beforeMerge = advanceUntilState(workflow, queuedRecord(), "merge");
@@ -1867,7 +1864,7 @@ class IssueWorkflowTest {
 
     /** The build appends a line to the file at each run, so that the test counts the builds. */
     private String countingBuild() {
-        return "echo build >> " + temporaryDirectory.resolve("builds.txt");
+        return "echo build >> " + quote(temporaryDirectory.resolve("builds.txt"));
     }
 
     private long countBuilds() throws IOException {
