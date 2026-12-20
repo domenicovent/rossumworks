@@ -212,6 +212,7 @@ class LiveFilesTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows has no group mode and no chmod: the refusal names an ACL.")
     void theRefusalNamesTheGroupAndTheFix() {
         Path parent = Path.of("/srv/shared");
 

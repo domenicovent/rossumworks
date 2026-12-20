@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 class ConfigurationReportTest {
 
     private static final RepositoryName REPOSITORY = new RepositoryName("octocat", "hello-world");
-    private static final FactoryConfiguration DEFAULTS =
-            DefaultConfiguration.forRepository(REPOSITORY, Path.of("/home/user"));
+    private static final Path HOME = Path.of("/home/user");
+    private static final FactoryConfiguration DEFAULTS = DefaultConfiguration.forRepository(REPOSITORY, HOME);
 
     @Test
     void marksEachValueOfTheDefaultModeAsDefault() {
@@ -23,7 +23,7 @@ class ConfigurationReportTest {
 
         assertThat(lines.getFirst()).isEqualTo("The configuration of the worker:");
         assertThat(lines).contains("  repository: octocat/hello-world (origin remote)",
-                "  work-directory: /home/user/.rossumworks/octocat-hello-world (default)",
+                "  work-directory: " + HOME.resolve(".rossumworks").resolve("octocat-hello-world") + " (default)",
                 "  claude.provider: subscription (default)",
                 "  limits.parallel-issues: 2 (default)",
                 "  limits.poll-interval: 60s (default)",

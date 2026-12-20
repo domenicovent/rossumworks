@@ -2,6 +2,7 @@ package com.meterian.factory.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -28,8 +29,12 @@ class ShellQuotingTest {
         assertThat(output).isEqualTo(String.join("\n", values) + "\n");
     }
 
+    /** The worker writes the quoted values into a script, so the test gives the command to sh as a script. */
     private String runInShell(String command) throws Exception {
-        Process process = new ProcessBuilder("sh", "-c", command).redirectErrorStream(true).start();
+        Process process = new ProcessBuilder("sh").redirectErrorStream(true).start();
+        try (OutputStream script = process.getOutputStream()) {
+            script.write(command.getBytes(StandardCharsets.UTF_8));
+        }
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         process.waitFor(10, TimeUnit.SECONDS);
         return output;
