@@ -241,6 +241,16 @@ class WorkerTest {
         }
     }
 
+    /** The build creates the start file, then runs until a stop ends it. */
+    private static String buildThatRunsLong(Path startFile) {
+        return "touch " + quote(startFile) + "; sleep 60";
+    }
+
+    /** The build creates the start file, then runs until the end file exists. */
+    private static String buildThatWaitsFor(Path startFile, Path endFile) {
+        return "touch " + quote(startFile) + "; while [ ! -f " + quote(endFile) + " ]; do sleep 0.05; done";
+    }
+
     private Optional<IssueRecord> readRecord(int issueNumber) {
         return StatusComment.findRecord(gitHub.commentsOf(issueNumber), WORKER_LOGIN);
     }
@@ -1144,7 +1154,7 @@ class WorkerTest {
     @Test
     void aBlockStopsTheRunningBuild() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + quote(started) + "; sleep 60";
+        buildCommand = buildThatRunsLong(started);
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(),
                 createConfiguration(2, Duration.ofSeconds(60)));
         worker.pollOnce();
@@ -1164,7 +1174,7 @@ class WorkerTest {
     @Test
     void shutDownStopsTheRunningBuild() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + quote(started) + "; sleep 60";
+        buildCommand = buildThatRunsLong(started);
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(),
                 createConfiguration(2, Duration.ofSeconds(60)));
         worker.pollOnce();
@@ -2128,7 +2138,7 @@ class WorkerTest {
     @Test
     void enterStopsTheRunningBuildAndOpensTheConversation() throws InterruptedException {
         Path started = temporaryDirectory.resolve("build-started");
-        buildCommand = "touch " + quote(started) + "; sleep 60";
+        buildCommand = buildThatRunsLong(started);
         Worker worker = createWorker(new FakeAgentRunner().thenChangeFile(), 2);
         worker.pollOnce();
         waitUntil(() -> Files.exists(started));
@@ -2884,8 +2894,7 @@ class WorkerTest {
     void buildPushRefusedEndsTheLoopWithoutABlock() throws InterruptedException, IOException {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         Path buildMayEnd = temporaryDirectory.resolve("build-may-end");
-        String waitingBuild = "touch " + quote(buildStarted) + "; while [ ! -f " + quote(buildMayEnd)
-                + " ]; do sleep 0.05; done";
+        String waitingBuild = buildThatWaitsFor(buildStarted, buildMayEnd);
         Worker worker = createWorkerWithBuild(new FakeAgentRunner().thenChangeFile(), waitingBuild);
         worker.pollOnce();
         waitUntil(() -> Files.exists(buildStarted));
@@ -2926,8 +2935,7 @@ class WorkerTest {
     void losingBuildDoesNotRemoveTheApprovalOfTheNewOwner() throws InterruptedException, IOException {
         Path buildStarted = temporaryDirectory.resolve("build-started");
         Path buildMayEnd = temporaryDirectory.resolve("build-may-end");
-        String waitingBuild = "touch " + quote(buildStarted) + "; while [ ! -f " + quote(buildMayEnd)
-                + " ]; do sleep 0.05; done";
+        String waitingBuild = buildThatWaitsFor(buildStarted, buildMayEnd);
         Worker worker = createWorkerWithBuild(new FakeAgentRunner().thenChangeFile(), waitingBuild);
         worker.pollOnce();
         waitUntil(() -> Files.exists(buildStarted));

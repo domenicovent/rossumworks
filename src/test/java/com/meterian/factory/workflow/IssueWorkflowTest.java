@@ -1561,9 +1561,10 @@ class IssueWorkflowTest {
     void mergesAtTheNextPollAfterTheBaseMovedAtEachMergeAttempt() throws CredentialMismatchException, IOException {
         Path armed = temporaryDirectory.resolve("armed");
         Path person = temporaryDirectory.resolve("person");
-        String build = "export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; if [ -e " + quote(armed)
-                + " ]; then cd " + quote(person) + " && git pull -q --ff-only origin main && git commit -q --allow-empty -m Person"
-                + " && git push -q origin main; fi";
+        String movesTheBase = "cd " + quote(person) + " && git pull -q --ff-only origin main"
+                + " && git commit -q --allow-empty -m Person && git push -q origin main";
+        String build = "export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; if [ -e " + quote(armed) + " ]; then "
+                + movesTheBase + "; fi";
         agent.thenChangeFile().thenApproveAllReviews().thenAssessRisk("low", true);
         IssueWorkflow workflow = createWorkflow(build);
         IssueRecord beforeMerge = advanceUntilState(workflow, queuedRecord(), "merge");
