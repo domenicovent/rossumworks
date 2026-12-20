@@ -5,8 +5,6 @@ import static com.meterian.factory.testing.DefinitionCommits.builtInWithBuild;
 import static com.meterian.factory.testing.DefinitionCommits.commitDefinition;
 import static com.meterian.factory.testing.DefinitionCommits.mainFileFor;
 import static com.meterian.factory.testing.DefinitionFolders.writeDefinitionFolder;
-import static com.meterian.factory.testing.TemporaryRepository.createBare;
-import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
 import static com.meterian.factory.testing.ShellPaths.quote;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +21,6 @@ import com.meterian.factory.configuration.FactoryConfiguration;
 import com.meterian.factory.configuration.IsolationMode;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.configuration.WorkerLimits;
-import com.meterian.factory.git.Gatekeeper;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.git.ProcessGit;
 import com.meterian.factory.definition.DefinitionCopies;
@@ -49,6 +46,7 @@ import com.meterian.factory.state.StatusComment;
 import com.meterian.factory.state.Verdict;
 import com.meterian.factory.state.ActionType;
 import com.meterian.factory.testing.CollectedEvents;
+import com.meterian.factory.testing.FactoryRepositories;
 import com.meterian.factory.testing.FakeAgentRunner;
 import com.meterian.factory.testing.FakeGitHubClient;
 import com.meterian.factory.testing.FakeLiveSessions;
@@ -142,16 +140,11 @@ class WorkerTest {
 
     @BeforeEach
     void createRepositoriesAndIssue() {
-        Path origin = createBare(temporaryDirectory.resolve("origin.git"));
-        clone = createClone(origin, temporaryDirectory.resolve("work").resolve("repository"));
-        Path githubRepository = createBare(temporaryDirectory.resolve("github.git"));
-        Path gatekeeper = temporaryDirectory.resolve("gatekeeper.git");
-        String targetUrl = createRepositoryName().sshUrl();
-        Gatekeeper.ensure(gatekeeper, targetUrl);
-        // The gatekeeper forwards to the local "github" repository, not to the network.
-        run(gatekeeper, "config", "url." + githubRepository + ".insteadOf", targetUrl);
+        FactoryRepositories repositories =
+                FactoryRepositories.createIn(temporaryDirectory, createRepositoryName().sshUrl());
+        clone = repositories.clone();
         gitHub.setAuthenticatedLogin(WORKER_LOGIN);
-        gitHub.readPullRequestHeadsFrom(githubRepository);
+        gitHub.readPullRequestHeadsFrom(repositories.githubRepository());
         addLabeledIssue(ISSUE);
     }
 

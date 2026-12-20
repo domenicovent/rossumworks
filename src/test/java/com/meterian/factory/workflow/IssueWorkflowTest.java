@@ -1,8 +1,6 @@
 package com.meterian.factory.workflow;
 
 import static com.meterian.factory.testing.TemporaryRepository.commitFile;
-import static com.meterian.factory.testing.TemporaryRepository.createBare;
-import static com.meterian.factory.testing.TemporaryRepository.createClone;
 import static com.meterian.factory.testing.TemporaryRepository.run;
 import static com.meterian.factory.testing.ShellPaths.quote;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,7 +18,6 @@ import com.meterian.factory.configuration.FactoryConfiguration;
 import com.meterian.factory.configuration.IsolationMode;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.configuration.WorkerLimits;
-import com.meterian.factory.git.Gatekeeper;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.git.ProcessGit;
 import com.meterian.factory.github.CheckRun;
@@ -56,6 +53,7 @@ import com.meterian.factory.state.RiskLevel;
 import com.meterian.factory.state.StatusComment;
 import com.meterian.factory.state.Verdict;
 import com.meterian.factory.testing.DefinitionCommits;
+import com.meterian.factory.testing.FactoryRepositories;
 import com.meterian.factory.testing.FakeAgentRunner;
 import com.meterian.factory.testing.FakeGitHubClient;
 import com.meterian.factory.testing.FakeLiveSessions;
@@ -112,14 +110,11 @@ class IssueWorkflowTest {
 
     @BeforeEach
     void createRepositoriesAndIssue() {
-        origin = createBare(temporaryDirectory.resolve("origin.git"));
-        clone = createClone(origin, temporaryDirectory.resolve("work").resolve("repository"));
-        githubRepository = createBare(temporaryDirectory.resolve("github.git"));
-        Path gatekeeper = temporaryDirectory.resolve("gatekeeper.git");
-        String targetUrl = createRepositoryName().sshUrl();
-        Gatekeeper.ensure(gatekeeper, targetUrl);
-        // The gatekeeper forwards to the local "github" repository, not to the network.
-        run(gatekeeper, "config", "url." + githubRepository + ".insteadOf", targetUrl);
+        FactoryRepositories repositories =
+                FactoryRepositories.createIn(temporaryDirectory, createRepositoryName().sshUrl());
+        origin = repositories.origin();
+        clone = repositories.clone();
+        githubRepository = repositories.githubRepository();
         gitHub.setAuthenticatedLogin(WORKER_LOGIN);
         gitHub.readPullRequestHeadsFrom(githubRepository);
         gitHub.addIssue(ISSUE, "Change the greeting", "The greeting must change.");
