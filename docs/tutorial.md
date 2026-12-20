@@ -20,15 +20,17 @@ risk check. A review that rejects the change causes more sessions.
 
 You need:
 
-- Linux or macOS. On macOS, the script `tutorial/create-issues.sh` needs bash 4 or later. macOS includes bash 3.2, so
-  install a newer bash, for example with `brew install bash`.
+- Linux, macOS, or Windows 10 or 11 on x64. On macOS, the script `tutorial/create-issues.sh` needs bash 4 or later.
+  macOS includes bash 3.2, so install a newer bash, for example with `brew install bash`. On Windows, type the
+  commands of this tutorial in Git Bash.
 - A JDK 25 or later.
 - The `claude` CLI.
 - A provider. The provider gives the `claude` sessions their access to Claude, and pays for them. See
   [Providers](providers.md). The default is your Claude subscription, with a `claude` login.
 - The `gh` CLI. Run `gh auth login` to log in.
 - `git`, `kill`, `tmux`, `jq`, and `curl` on the `PATH`. Linux also needs `setsid`. macOS also needs `perl`, and
-  macOS includes it.
+  macOS includes it. Windows needs only `git` and the `sh` of Git for Windows. See
+  [Getting started](getting-started.md), section "On Windows".
 
 For the subscription, do not set `ANTHROPIC_API_KEY`. For an API key, set `ANTHROPIC_API_KEY` to the key.
 
@@ -78,7 +80,8 @@ board is the web page of the factory.
    [releases](https://github.com/MeterianHQ/rossumworks/releases), for example
    `rossumworks-<version>-linux-x64` or `rossumworks-<version>-macos-arm64`, and make it executable. On a Mac,
    also remove the quarantine flag. See [The programs of a release](getting-started.md#the-programs-of-a-release).
-   On another machine, download `rossumworks-<version>.jar`.
+   On another machine, download `rossumworks-<version>.jar`. On Windows, get the jar as
+   [Install the factory on Windows](getting-started.md#install-the-factory-on-windows) tells.
 2. Run `<path of the native program> create` in the clone. With the jar, run `java -jar <path of the jar> create`.
 3. Push Enter at each question to take the default answer. For an API key, do steps 4 and 5 also.
 4. For an API key, type `anthropic-api-key` at the question about the provider.
@@ -87,7 +90,9 @@ board is the web page of the factory.
 6. Read the summary. Type `y` to confirm. Enter is not an answer here.
 7. Open the PR `factory/setup` on GitHub. Merge it.
 8. Run `git pull` in the clone.
-9. Run `.factory/run.sh`. The worker is the program that does the work of the factory. Do not close this terminal.
+9. Run `.factory/run.sh`. On Windows, run the command that `create` shows, for example
+   `java -jar <path of the jar> run`. The worker is the program that does the work of the factory. Do not close this
+   terminal.
 10. Open <http://127.0.0.1:8090/>. This page is the board. It shows one card for each issue of the factory.
 
 The board is empty at the start:

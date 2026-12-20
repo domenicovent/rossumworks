@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 class GatekeeperTest {
 
     private static final String BRANCH = "factory/issue-7";
+    private static final String UNIX_INODE = "Only Linux and macOS have the unix:ino attribute of a file.";
 
     @TempDir
     Path temporaryDirectory;
@@ -184,22 +185,30 @@ class GatekeeperTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The test compares the unix:ino attribute of the hook.")
     void leavesAnUpToDateHookUnchanged() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
-        Object inodeBefore = Files.getAttribute(hook, "unix:ino");
         FileTime modifiedBefore = FileTime.fromMillis(0);
         Files.setLastModifiedTime(hook, modifiedBefore);
 
         Gatekeeper.ensure(gatekeeper, github.toString());
 
-        assertThat(Files.getAttribute(hook, "unix:ino")).isEqualTo(inodeBefore);
         assertThat(Files.getLastModifiedTime(hook)).isEqualTo(modifiedBefore);
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "The test compares the unix:ino attribute of the hook.")
-    void replacesAHookWithANewFileAndLeavesNoTemporaryFile() throws IOException {
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_INODE)
+    void keepsTheFileOfAnUpToDateHook() throws IOException {
+        Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
+        Object inodeBefore = Files.getAttribute(hook, "unix:ino");
+
+        Gatekeeper.ensure(gatekeeper, github.toString());
+
+        assertThat(Files.getAttribute(hook, "unix:ino")).isEqualTo(inodeBefore);
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = UNIX_INODE)
+    void replacesAnOldHookWithANewFile() throws IOException {
         Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
         Files.writeString(hook, "#!/bin/sh\nexit 0\n");
         Object inodeBefore = Files.getAttribute(hook, "unix:ino");
@@ -207,6 +216,15 @@ class GatekeeperTest {
         Gatekeeper.ensure(gatekeeper, github.toString());
 
         assertThat(Files.getAttribute(hook, "unix:ino")).isNotEqualTo(inodeBefore);
+    }
+
+    @Test
+    void replacesAnOldHookAndLeavesNoTemporaryFile() throws IOException {
+        Path hook = gatekeeper.resolve("hooks").resolve("pre-receive");
+        Files.writeString(hook, "#!/bin/sh\nexit 0\n");
+
+        Gatekeeper.ensure(gatekeeper, github.toString());
+
         assertThat(hook).isExecutable();
         assertThat(Files.readAllBytes(hook)).isEqualTo(readResource("/gatekeeper/pre-receive"));
         try (Stream<Path> files = Files.list(gatekeeper.resolve("hooks"))) {
