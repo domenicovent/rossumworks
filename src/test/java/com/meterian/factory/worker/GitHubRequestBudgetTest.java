@@ -128,7 +128,7 @@ class GitHubRequestBudgetTest {
     void createRepositoriesAndGitHub() {
         FactoryRepositories repositories =
                 FactoryRepositories.createIn(temporaryDirectory, createRepositoryName().sshUrl());
-        clone = repositories.clone();
+        clone = repositories.workerClone();
         fakeGitHub.setAuthenticatedLogin(WORKER_LOGIN);
         fakeGitHub.readPullRequestHeadsFrom(repositories.githubRepository());
         server = new FakeGitHubServer(fakeGitHub, "MeterianHQ", "sample");

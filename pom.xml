@@ -143,11 +143,7 @@
     </build>
 
     <profiles>
-        <!--
-            On Windows, each git and sh process starts slowly, so the tests take many times longer than on Linux.
-            Three JVMs run the test classes at the same time. The slowest classes, WorkerTest and IssueWorkflowTest,
-            start first, so the other classes run beside them.
-        -->
+        <!-- Git and sh start slowly on Windows, so three JVMs run the tests there, with worker and workflow first. -->
         <profile>
             <id>windows-tests</id>
             <activation>

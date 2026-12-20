@@ -185,7 +185,7 @@ public final class ProcessGit implements Git {
     }
 
     /**
-     * The blob is read raw with cat-file: a textconv or a filter of the repository never runs. When the commit has
+     * Cat-file reads the raw blob: a textconv or a filter of the repository never runs. When the commit has
      * the file, one git process reads it. After a failure, a second check finds the cause: a missing commit, a
      * missing file, or another failure.
      */

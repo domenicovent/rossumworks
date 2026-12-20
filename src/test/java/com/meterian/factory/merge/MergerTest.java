@@ -101,11 +101,11 @@ class MergerTest {
     /** The build pushes a new commit of a person to main. With a marker file, only the first build does it. */
     private Merger createMergerWithABuildThatMovesTheBase(Path person, boolean onlyOnce) {
         Path marker = temporaryDirectory.resolve("moved");
-        String movesTheBase = "cd " + quote(person) + " && git pull -q --ff-only origin main"
+        String moveTheBaseScript = "cd " + quote(person) + " && git pull -q --ff-only origin main"
                 + " && git commit -q --allow-empty -m Person && git push -q origin main";
-        String movesTheBaseOnce = "if [ ! -e " + quote(marker) + " ]; then touch " + quote(marker) + "; "
-                + movesTheBase + "; fi";
-        String command = "echo ran >> " + quote(buildLog) + "; " + (onlyOnce ? movesTheBaseOnce : movesTheBase);
+        String moveTheBaseOnceScript = "if [ ! -e " + quote(marker) + " ]; then touch " + quote(marker) + "; "
+                + moveTheBaseScript + "; fi";
+        String command = "echo ran >> " + quote(buildLog) + "; " + (onlyOnce ? moveTheBaseOnceScript : moveTheBaseScript);
         return createMerger(command, Map.of("GIT_CONFIG_GLOBAL", "/dev/null", "GIT_CONFIG_NOSYSTEM", "1"));
     }
 

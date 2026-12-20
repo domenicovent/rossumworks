@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 /**
  * The repositories of a test of the worker: origin, the clone of the worker, the repository "github", and the
  * gatekeeper that forwards to "github". A git process starts slowly on Windows, so git creates the repositories only
- * once, in a template folder. Each test gets a copy of the template.
+ * once, in a template directory. Each test gets a copy of the template directory.
  */
 public final class FactoryRepositories {
 
@@ -35,10 +35,10 @@ public final class FactoryRepositories {
     /** Copies the repositories into the directory. The gatekeeper forwards the GitHub URL to "github". */
     public static FactoryRepositories createIn(Path directory, String githubUrl) {
         Path template = TEMPLATES_BY_GITHUB_URL.computeIfAbsent(githubUrl, FactoryRepositories::createTemplate);
-        copyFolder(template, directory);
+        copyDirectory(template, directory);
         FactoryRepositories repositories = new FactoryRepositories(directory);
-        for (Path configFile : repositories.configFilesWithPaths()) {
-            replaceTheTemplateFolder(configFile, template, directory);
+        for (Path configFile : repositories.listConfigFilesWithAbsolutePaths()) {
+            replaceTemplateDirectory(configFile, template, directory);
         }
         return repositories;
     }
@@ -47,8 +47,8 @@ public final class FactoryRepositories {
         return directory.resolve("origin.git");
     }
 
-    /** The clone of the worker in the work directory. Its branch main has one commit, also on origin. */
-    public Path clone() {
+    /** The clone in the work directory. Its branch main has one commit, also on origin. */
+    public Path workerClone() {
         return directory.resolve("work").resolve("repository");
     }
 
@@ -73,7 +73,7 @@ public final class FactoryRepositories {
 
     private static void createRepositories(FactoryRepositories repositories, String githubUrl) {
         createBare(repositories.origin());
-        createClone(repositories.origin(), repositories.clone());
+        createClone(repositories.origin(), repositories.workerClone());
         createBare(repositories.githubRepository());
         Gatekeeper.ensure(repositories.gatekeeper(), githubUrl);
         // The gatekeeper forwards to the local "github" repository, not to the network.
@@ -81,12 +81,12 @@ public final class FactoryRepositories {
     }
 
     /** The URL of origin, the hooks of the gatekeeper and its forward to "github" are absolute paths. */
-    private List<Path> configFilesWithPaths() {
-        return List.of(clone().resolve(".git").resolve(GIT_CONFIG_FILE), gatekeeper().resolve(GIT_CONFIG_FILE));
+    private List<Path> listConfigFilesWithAbsolutePaths() {
+        return List.of(workerClone().resolve(".git").resolve(GIT_CONFIG_FILE), gatekeeper().resolve(GIT_CONFIG_FILE));
     }
 
     /** The copy keeps the attributes, for example the executable hooks of the gatekeeper. */
-    private static void copyFolder(Path source, Path target) {
+    private static void copyDirectory(Path source, Path target) {
         try (Stream<Path> paths = Files.walk(source)) {
             for (Path sourcePath : paths.toList()) {
                 Path targetPath = target.resolve(source.relativize(sourcePath).toString());
@@ -101,26 +101,30 @@ public final class FactoryRepositories {
         }
     }
 
-    private static void replaceTheTemplateFolder(Path configFile, Path template, Path directory) {
+    /** A path of the template that stays in the copy makes the test use the template, so the copy fails then. */
+    private static void replaceTemplateDirectory(Path configFile, Path template, Path directory) {
         try {
-            String configuration = Files.readString(configFile);
-            Files.writeString(configFile,
-                    configuration.replace(writeAsGitConfigValue(template), writeAsGitConfigValue(directory)));
+            String configuration = Files.readString(configFile)
+                    .replace(escapeForGitConfig(template), escapeForGitConfig(directory));
+            if (configuration.contains(template.getFileName().toString())) {
+                throw new IllegalStateException("The file " + configFile + " still names the template " + template);
+            }
+            Files.writeString(configFile, configuration);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
     }
 
     /** Git writes each backslash of a value as two backslashes. */
-    private static String writeAsGitConfigValue(Path folder) {
-        return folder.toString().replace("\\", "\\\\");
+    private static String escapeForGitConfig(Path directory) {
+        return directory.toString().replace("\\", "\\\\");
     }
 
     private static void deleteQuietly(Path template) {
         try {
             FolderRemoval.deleteRecursively(template);
         } catch (IOException ignored) {
-            // The template is in the temporary folder of the system.
+            // The template is in the temporary directory of the system.
         }
     }
 }

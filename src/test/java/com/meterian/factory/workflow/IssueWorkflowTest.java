@@ -113,7 +113,7 @@ class IssueWorkflowTest {
         FactoryRepositories repositories =
                 FactoryRepositories.createIn(temporaryDirectory, createRepositoryName().sshUrl());
         origin = repositories.origin();
-        clone = repositories.clone();
+        clone = repositories.workerClone();
         githubRepository = repositories.githubRepository();
         gitHub.setAuthenticatedLogin(WORKER_LOGIN);
         gitHub.readPullRequestHeadsFrom(githubRepository);
@@ -1556,10 +1556,10 @@ class IssueWorkflowTest {
     void mergesAtTheNextPollAfterTheBaseMovedAtEachMergeAttempt() throws CredentialMismatchException, IOException {
         Path armed = temporaryDirectory.resolve("armed");
         Path person = temporaryDirectory.resolve("person");
-        String movesTheBase = "cd " + quote(person) + " && git pull -q --ff-only origin main"
+        String moveTheBaseScript = "cd " + quote(person) + " && git pull -q --ff-only origin main"
                 + " && git commit -q --allow-empty -m Person && git push -q origin main";
         String build = "export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; if [ -e " + quote(armed) + " ]; then "
-                + movesTheBase + "; fi";
+                + moveTheBaseScript + "; fi";
         agent.thenChangeFile().thenApproveAllReviews().thenAssessRisk("low", true);
         IssueWorkflow workflow = createWorkflow(build);
         IssueRecord beforeMerge = advanceUntilState(workflow, queuedRecord(), "merge");
