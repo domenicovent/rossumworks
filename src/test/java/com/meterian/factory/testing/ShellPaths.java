@@ -12,4 +12,9 @@ public final class ShellPaths {
     public static String quote(Path path) {
         return ShellQuoting.quote(path.toString());
     }
+
+    /** The sh of Git for Windows reads a path with forward slashes. */
+    public static String toForwardSlashes(Path path) {
+        return path.toString().replace('\\', '/');
+    }
 }

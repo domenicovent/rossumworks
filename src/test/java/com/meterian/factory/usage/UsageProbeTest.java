@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.meterian.factory.agent.UsageWindow;
 import com.meterian.factory.process.OperatingSystem;
+import com.meterian.factory.testing.WindowsCommandFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -131,20 +132,10 @@ class UsageProbeTest {
         Path script = temporaryDirectory.resolve("claude");
         Files.writeString(script, "#!/bin/sh\n" + body);
         if (OperatingSystem.isThisWindows()) {
-            return writeWindowsCommand(script);
+            return WindowsCommandFiles.write(temporaryDirectory.resolve("claude.cmd"), script);
         }
         Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
         return script;
-    }
-
-    /**
-     * Windows cannot start an sh script directly, so a command file gives the script to the sh of Git for Windows.
-     * The probe can give the session no PATH, so the command file then finds sh with the PATH of the test.
-     */
-    private Path writeWindowsCommand(Path script) throws IOException {
-        return Files.writeString(temporaryDirectory.resolve("claude.cmd"),
-                "@if not defined PATH set \"PATH=" + System.getenv("PATH") + "\"\r\n"
-                        + "@sh \"" + script.toString().replace('\\', '/') + "\" %*\r\n");
     }
 
     private static String printLines(String... lines) {

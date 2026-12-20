@@ -32,8 +32,8 @@ class ShellQuotingTest {
     /** The worker writes the quoted values into a script, so the test gives the command to sh as a script. */
     private String runInShell(String command) throws Exception {
         Process process = new ProcessBuilder("sh").redirectErrorStream(true).start();
-        try (OutputStream script = process.getOutputStream()) {
-            script.write(command.getBytes(StandardCharsets.UTF_8));
+        try (OutputStream standardInput = process.getOutputStream()) {
+            standardInput.write(command.getBytes(StandardCharsets.UTF_8));
         }
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         process.waitFor(10, TimeUnit.SECONDS);

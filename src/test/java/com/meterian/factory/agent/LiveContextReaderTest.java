@@ -17,8 +17,8 @@ class LiveContextReaderTest {
 
     private static final Path WORKTREE = Path.of("/home/u/.rossumworks/work/issue-7");
     private static final String FOLDER = "-home-u--rossumworks-work-issue-7";
-    private static final String NO_LIVE_MODE_ON_WINDOWS =
-            "Only live mode reads the context, and spec #2 brings live mode to Windows.";
+    private static final String ONLY_THE_LIVE_MODE_READS_THE_CONTEXT =
+            "Only the live mode reads the context, and spec #2 brings the live mode to Windows.";
 
     @TempDir
     Path claudeHome;
@@ -26,7 +26,7 @@ class LiveContextReaderTest {
     private final UUID sessionId = UUID.randomUUID();
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = ONLY_THE_LIVE_MODE_READS_THE_CONTEXT)
     void readsTheSumOfTheLastAssistantTurn() throws IOException {
         writeSessionFile(
                 assistantLine(1, 10, 20) + "\n" + assistantLine(2, 34697, 938) + "\n");
@@ -35,7 +35,7 @@ class LiveContextReaderTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = ONLY_THE_LIVE_MODE_READS_THE_CONTEXT)
     void findsTheFolderOfTheWorktree() throws IOException {
         writeSessionFile(assistantLine(1, 2, 3) + "\n");
 
@@ -45,7 +45,7 @@ class LiveContextReaderTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = ONLY_THE_LIVE_MODE_READS_THE_CONTEXT)
     void skipsABrokenLastLine() throws IOException {
         String cutLine = assistantLine(5, 5, 5).substring(0, 30);
         writeSessionFile(assistantLine(1, 2, 3) + "\n" + cutLine);
@@ -54,7 +54,7 @@ class LiveContextReaderTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = NO_LIVE_MODE_ON_WINDOWS)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = ONLY_THE_LIVE_MODE_READS_THE_CONTEXT)
     void readsTheEndOfALargeFile() throws IOException {
         String userLine = "{\"type\":\"user\",\"message\":{\"content\":\"" + "x".repeat(990) + "\"}}\n";
         writeSessionFile(userLine.repeat(1100) + assistantLine(4, 5, 6) + "\n");
@@ -70,6 +70,7 @@ class LiveContextReaderTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = ONLY_THE_LIVE_MODE_READS_THE_CONTEXT)
     void aSymbolicLinkGivesNothing() throws IOException {
         Path target = claudeHome.resolve("target.jsonl");
         Files.writeString(target, assistantLine(1, 2, 3) + "\n");
