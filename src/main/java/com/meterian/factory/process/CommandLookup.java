@@ -35,12 +35,25 @@ public final class CommandLookup {
 
     public static CommandLookup createFromEnvironment(Map<String, String> environment,
                                                       OperatingSystem operatingSystem) {
-        List<String> folders = splitList(environment.getOrDefault(PATH_VARIABLE, ""), File.pathSeparator);
         if (operatingSystem != OperatingSystem.WINDOWS) {
+            List<String> folders = splitList(environment.getOrDefault(PATH_VARIABLE, ""), File.pathSeparator);
             return new CommandLookup(folders, List.of());
         }
-        String extensions = environment.getOrDefault(EXTENSIONS_VARIABLE, DEFAULT_WINDOWS_EXTENSIONS);
+        List<String> folders = splitList(readWindowsVariable(environment, PATH_VARIABLE, ""), File.pathSeparator);
+        String extensions = readWindowsVariable(environment, EXTENSIONS_VARIABLE, DEFAULT_WINDOWS_EXTENSIONS);
         return new CommandLookup(folders, splitList(extensions.toLowerCase(Locale.ROOT), EXTENSIONS_SEPARATOR));
+    }
+
+    /**
+     * Windows ignores the case of a variable name, but the map of System.getenv() does not. PowerShell and cmd
+     * give the name Path, and Git Bash gives the name PATH.
+     */
+    private static String readWindowsVariable(Map<String, String> environment, String name, String defaultValue) {
+        return environment.entrySet().stream()
+                .filter(variable -> variable.getKey().equalsIgnoreCase(name))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse(defaultValue);
     }
 
     private static List<String> splitList(String list, String separator) {
