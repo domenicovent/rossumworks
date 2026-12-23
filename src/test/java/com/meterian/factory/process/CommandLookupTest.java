@@ -36,6 +36,25 @@ class CommandLookupTest {
         assertThat(lookup.isExecutable("claude")).isTrue();
     }
 
+    /** PowerShell and cmd give the variable the name Path, and the map of System.getenv() is case-sensitive. */
+    @Test
+    void onWindowsReadsTheVariablesWhateverTheCaseOfTheirNames() throws IOException {
+        writeExecutable("claude.exe");
+        CommandLookup lookup = CommandLookup.createFromEnvironment(
+                Map.of("Path", binDirectory.toString(), "PathExt", ".EXE"), OperatingSystem.WINDOWS);
+
+        assertThat(lookup.isExecutable("claude")).isTrue();
+    }
+
+    @Test
+    void onLinuxReadsOnlyTheVariableWithTheNamePathInUpperCase() throws IOException {
+        writeExecutable("tool");
+        CommandLookup lookup = CommandLookup.createFromEnvironment(
+                Map.of("Path", binDirectory.toString()), OperatingSystem.LINUX);
+
+        assertThat(lookup.isExecutable("tool")).isFalse();
+    }
+
     @Test
     void onWindowsUsesTheExtensionsOfWindowsWhenPathextIsMissing() throws IOException {
         writeExecutable("git.exe");

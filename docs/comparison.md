@@ -123,7 +123,7 @@ The tables have short cells. The section of each tool gives the details and the 
 
 | Tool | Type and license | Where it runs | Input of work | Agents and models | Tracker and source control |
 |---|---|---|---|---|---|
-| RossumWorks | Open source, MIT | Your Linux or Mac computer. A cloud VM is possible, but not recommended. No Windows. | A GitHub issue with the label `factory` | Claude only, through the `claude` CLI. One model for all sessions. | GitHub only |
+| RossumWorks | Open source, MIT | Your Linux, Mac, or Windows computer. On Windows, the jar and no live mode. A cloud VM is possible, but not recommended. | A GitHub issue with the label `factory` | Claude only, through the `claude` CLI. One model for all sessions. | GitHub only |
 | Fabro | Open source, MIT | A Fabro server: your laptop, your Docker host, or Railway. Sandboxes: local, Docker, or Daytona VMs. | A workflow graph and a goal, from the CLI, the web UI, or the REST API | Its own agent loop on many LLM APIs (Anthropic, OpenAI, Gemini, OpenRouter, and others). Other agents through ACP. | GitHub (pull requests, auto-merge). Slack. |
 | Loki Mode | Source-available, BUSL-1.1 | Your Mac or Linux computer, Docker, or GitHub Actions | A text task, a PRD file, or a GitHub, GitLab, or Jira issue. Linear through a tracker setup. | Claude Code by default. opencode for other models, also local models. | GitHub, GitLab, Jira, Linear, Slack |
 | Zeroshot | Open source, MIT, with a paid hosted Platform | Your computer, your Docker host, or the zeroshot Platform | A prompt in your agent or the CLI. A GitHub issue or pull request URL. | Claude Code, Codex, Copilot CLI, Pi, Antigravity, and others. One agent and model for each step. | GitHub, GitHub Enterprise, GitLab |
@@ -193,9 +193,9 @@ hold the state.
   and a usage threshold limits the use of the subscription ([FAQ](faq.md)).
 - **Limits:** Claude only, and one model for all sessions ([FAQ](faq.md)). GitHub only: no GitLab, Jira, or
   Linear ([FAQ](faq.md)). A machine must run the worker, and the documents do not recommend a cloud VM
-  ([A worker on a cloud VM](cloud-worker.md)). No Windows ([README](../README.md)). The agent works in a git
-  worktree on your machine, not in a container. The tool lists of `claude` limit its commands
-  ([Configuration](configuration.md)). One repository for each factory, and no budget for one issue
+  ([A worker on a cloud VM](cloud-worker.md)). On Windows, no native program and no live mode
+  ([Getting started](getting-started.md)). The agent works in a git worktree on your machine, not in a
+  container. The tool lists of `claude` limit its commands ([Configuration](configuration.md)). One repository for each factory, and no budget for one issue
   ([FAQ](faq.md)). The use of a subscription from a script has a legal risk
   ([Legal considerations](legal-considerations.md)). It is the youngest tool on this page.
 
@@ -450,13 +450,14 @@ app, a CLI, or a web app. Remote computers of Factory can run the work
   risk check. Machinist has a similar risk merge gate. Fabro and Zeroshot can do more, but you must design the
   graph.
 - **A small installation.** One native program, plus `claude`, `git`, `tmux`, `jq`, `curl`, and a `gh` login
-  ([README](../README.md)). Gas Town and Open-Inspect need more parts. Fabro is also one program, but its
-  isolated sandboxes need Docker or Daytona.
+  ([README](../README.md)). On Windows, the jar, Git for Windows, `claude`, and a `gh` login. Gas Town and
+  Open-Inspect need more parts. Fabro is also one program, but its isolated sandboxes need Docker or Daytona.
 - **A personal subscription.** The worker uses the unmodified `claude` CLI with your own login. Zeroshot,
   Machinist, Ouroboros, Gas Town, Gas City, and SWE-AF also can use your agent login.
 - **Live mode, with the subscription only.** You can talk to the agent of an issue in a live conversation. The
-  API key provider has no live mode ([Live mode](live-mode.md)). This is not unique: Fabro and Zeroshot let you
-  steer a running agent, and Open-Inspect and Factory have interactive sessions.
+  API key provider has no live mode, and Windows has no live mode ([Live mode](live-mode.md)). This is not
+  unique: Fabro and Zeroshot let you steer a running agent, and Open-Inspect and Factory have interactive
+  sessions.
 
 ### Weak
 
@@ -465,9 +466,9 @@ app, a CLI, or a web app. Remote computers of Factory can run the work
 - **GitHub only.** RossumWorks does not read GitLab, Jira, or Linear. Symphony, Loki Mode, Zeroshot,
   Machinist, Open-Inspect, Open SWE, and Factory read more trackers or git hosts.
 - **A machine must run the worker.** There is no hosted option. The documents do not recommend a cloud VM.
-  Windows does not work. Fabro, Loki Mode, Zeroshot, Machinist, Open-Inspect, Open SWE, Gas City, and SWE-AF
-  can run on a server, in Docker, or in the cloud. Factory and the zeroshot Platform are hosted services.
-  AI-DLC supports Windows, and Ouroboros supports it as experimental.
+  On Windows, the worker runs with the jar and without the live mode. Fabro, Loki Mode, Zeroshot, Machinist,
+  Open-Inspect, Open SWE, Gas City, and SWE-AF can run on a server, in Docker, or in the cloud. Factory and the zeroshot Platform are hosted services.
+  AI-DLC also supports Windows, and Ouroboros supports it as experimental.
 - **Weaker isolation.** The agent works in a git worktree on your machine, as your user. Fabro, Loki Mode,
   Zeroshot, Machinist, Open-Inspect, Open SWE, Gas Town, and Gas City can run agents in containers, VMs, or
   cloud sandboxes. OctopusGarden builds and tests the code in Docker.

@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Finds the commands in the folders of the PATH. On Windows, a command name gets the extensions of PATHEXT, so
@@ -35,11 +36,13 @@ public final class CommandLookup {
 
     public static CommandLookup createFromEnvironment(Map<String, String> environment,
                                                       OperatingSystem operatingSystem) {
-        List<String> folders = splitList(environment.getOrDefault(PATH_VARIABLE, ""), File.pathSeparator);
+        String path = EnvironmentVariableName.readValue(environment, PATH_VARIABLE, operatingSystem).orElse("");
+        List<String> folders = splitList(path, File.pathSeparator);
         if (operatingSystem != OperatingSystem.WINDOWS) {
             return new CommandLookup(folders, List.of());
         }
-        String extensions = environment.getOrDefault(EXTENSIONS_VARIABLE, DEFAULT_WINDOWS_EXTENSIONS);
+        String extensions = EnvironmentVariableName.readValue(environment, EXTENSIONS_VARIABLE, operatingSystem)
+                .orElse(DEFAULT_WINDOWS_EXTENSIONS);
         return new CommandLookup(folders, splitList(extensions.toLowerCase(Locale.ROOT), EXTENSIONS_SEPARATOR));
     }
 
@@ -64,11 +67,17 @@ public final class CommandLookup {
         if (command.contains("/") || command.contains("\\")) {
             return isExecutableFile(Path.of(command));
         }
+        return locateInPath(command).isPresent();
+    }
+
+    /** The first program in the PATH folders for the command name, as the system finds it. */
+    public Optional<Path> locateInPath(String command) {
         List<String> fileNames = listFileNames(command);
         return folders.stream()
                 .map(Path::of)
                 .flatMap(folder -> fileNames.stream().map(folder::resolve))
-                .anyMatch(CommandLookup::isExecutableFile);
+                .filter(CommandLookup::isExecutableFile)
+                .findFirst();
     }
 
     /** A command that already ends with one of the extensions keeps its name. */

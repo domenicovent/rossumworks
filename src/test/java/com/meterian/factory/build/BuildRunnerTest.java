@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.meterian.factory.definition.BuildDefinition;
+import com.meterian.factory.process.CommandLookup;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -12,6 +13,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class BuildRunnerTest {
@@ -60,6 +63,20 @@ class BuildRunnerTest {
         assertTrue(outcome.passed());
     }
 
+    /** The PATH has only the folder of git.exe, so the sh and the Unix programs come from Git for Windows. */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void onWindowsTheShOfGitForWindowsFindsTheUnixProgramsOfTheBuild() {
+        Path gitProgram = CommandLookup.createFromEnvironment(System.getenv()).locateInPath("git").orElseThrow();
+        Map<String, String> environment = Map.of("PATH", gitProgram.getParent().toString());
+        String shell = BuildShell.locate(environment).orElseThrow();
+
+        BuildOutcome outcome = new BuildRunner(environment, shell).run(worktree, target("seq 1 3", Map.of()));
+
+        assertTrue(outcome.passed(), outcome.outputTail());
+        assertEquals("1\n2\n3", outcome.outputTail().strip());
+    }
+
     @Test
     void failsOnANonZeroExitWithTheTail() {
         BuildOutcome outcome = new BuildRunner().run(worktree, target("seq 1 500; exit 1", Map.of()));
@@ -80,7 +97,7 @@ class BuildRunnerTest {
     @Test
     void removesTheCredentialVariables() {
         BuildRunner runner = new BuildRunner(Map.of("PATH", System.getenv("PATH"), "GH_TOKEN", "secret",
-                "ANTHROPIC_API_KEY", "secret"));
+                "ANTHROPIC_API_KEY", "secret"), BuildShell.SHELL_COMMAND);
 
         BuildOutcome outcome = runner.run(worktree,
                 target("test -z \"$GH_TOKEN\" && test -z \"$ANTHROPIC_API_KEY\"", Map.of()));

@@ -8,6 +8,7 @@
   - [Do I install the factory on a server, or on the machine of each developer?](#do-i-install-the-factory-on-a-server-or-on-the-machine-of-each-developer)
   - [Why is there not one factory for the whole team, on a server?](#why-is-there-not-one-factory-for-the-whole-team-on-a-server)
   - [Can I run the worker on a VM in the cloud?](#can-i-run-the-worker-on-a-vm-in-the-cloud)
+  - [Can I run the worker on Windows?](#can-i-run-the-worker-on-windows)
   - [Must I define the build and test pipeline in git, or can I use my local pipeline?](#must-i-define-the-build-and-test-pipeline-in-git-or-can-i-use-my-local-pipeline)
   - [Where do I put my skills, my commands, and similar items?](#where-do-i-put-my-skills-my-commands-and-similar-items)
   - [Can I suggest or force the model for each step?](#can-i-suggest-or-force-the-model-for-each-step)
@@ -103,6 +104,19 @@ functions:
 
 If you must use a VM, see [A worker on a cloud VM](cloud-worker.md).
 
+### Can I run the worker on Windows?
+
+Yes, on native Windows 10 and 11 on x64. The worker does all the work of an issue, from the label `factory` to
+the merge. There are three differences from Linux and macOS:
+
+- **You use the jar.** Windows has no native program, so you need a JDK 25 or later.
+- **You need Git for Windows.** Its `sh` runs the build command and the hooks of the gatekeeper. Thus one
+  build command serves the factories on Linux, macOS, and Windows.
+- **There is no live mode.** The board shows no buttons Terminal and Browser. An issue that needs you waits in
+  "Waits for you", as with an API key.
+
+See [Getting started](getting-started.md), section "On Windows".
+
 ### Must I define the build and test pipeline in git, or can I use my local pipeline?
 
 You must define the build command in git, in `.factory/factory.yaml`. But the command runs locally, on the
@@ -165,7 +179,8 @@ gate. You have three ways to discuss the issue:
   builds, the agent stops and asks you. In the default workflow, the issue then goes to the live mode, and you
   answer in a live conversation.
 - **At any time.** Add the label `factory:enter`, or click Terminal or Browser on the card. This opens a live
-  conversation with the agent. Only the subscription has the live mode. See [Live mode](live-mode.md).
+  conversation with the agent. Only the subscription has the live mode, and only on Linux and macOS. See
+  [Live mode](live-mode.md).
 
 If you change the text of the issue during the work, the factory waits for your approval (`factory:approve`)
 before it continues. You can also change the workflow in `.factory/factory.yaml`, for example to add an

@@ -114,6 +114,7 @@ class MainTest {
         for (String command : StartChecks.listRequiredCommands("claude")) {
             FakePrograms.write(binDirectory, command);
         }
+        FakePrograms.write(binDirectory, "sh");
         return Map.of("PATH", binDirectory.toString(), "FACTORY_GITHUB_TOKEN", "test-token");
     }
 
@@ -398,10 +399,11 @@ class MainTest {
         assertThat(temporaryDirectory.resolve("gatekeeper.git")).doesNotExist();
     }
 
+    /** The factory finds the sh of Git for Windows also when sh is not on the PATH. */
     @Test
-    void onWindowsTheFactoryNeedsClaudeGitAndSh() {
+    void onWindowsTheFactoryNeedsClaudeAndGitOnThePath() {
         assertThat(StartChecks.listRequiredCommands("claude", OperatingSystem.WINDOWS))
-                .containsExactly("claude", "git", "sh");
+                .containsExactly("claude", "git");
     }
 
     @Test
@@ -412,7 +414,7 @@ class MainTest {
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
-    void onWindowsRefusesToStartWhenShIsMissing() throws IOException {
+    void onWindowsRefusesToStartWhenGitForWindowsHasNoSh() throws IOException {
         Path binDirectory = Files.createDirectories(temporaryDirectory.resolve("bin"));
         FakePrograms.write(binDirectory, "claude");
         FakePrograms.write(binDirectory, "git");
@@ -422,7 +424,7 @@ class MainTest {
                 Map.of("PATH", binDirectory.toString()));
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(errorText()).contains("The factory needs these commands on the PATH: sh");
+        assertThat(errorText()).contains(StartChecks.NO_BUILD_SHELL_MESSAGE);
         assertThat(temporaryDirectory.resolve("gatekeeper.git")).doesNotExist();
     }
 

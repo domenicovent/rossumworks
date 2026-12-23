@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -43,7 +44,8 @@ class CreateCommandTest {
 
     private static final String PASSWORD = "correct-horse-battery";
     private static final String DEFAULT_START_LINE = "Start the worker with this command, in a clone of owner/project:";
-    private static final List<String> PROGRAMS = StartChecks.listRequiredCommands("claude");
+    private static final List<String> PROGRAMS = Stream.concat(
+            StartChecks.listRequiredCommands("claude").stream(), Stream.of("sh")).toList();
 
     @TempDir
     Path temporaryDirectory;

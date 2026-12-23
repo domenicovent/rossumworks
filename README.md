@@ -67,14 +67,15 @@ You can change the workflow. See [Factory definition](docs/factory-definition.md
 
 ## Requirements
 
-- A Linux machine or a Mac. The support of native Windows is not complete: the worker starts, but some parts of
-  the work do not run yet. See [Getting started](docs/getting-started.md), section "On Windows".
+- A Linux machine, a Mac, or native Windows 10 or 11 on x64. On Windows, the worker runs with the jar, and it
+  has no live mode. See [Getting started](docs/getting-started.md), section "On Windows".
 - For the jar only: a JDK 25 or later. The native programs need no JDK. The native programs for Linux x64 and
   Linux arm64 need glibc 2.34 or later, for example Ubuntu 22.04, Debian 12, or RHEL 9. The native program for
   macOS arm64 needs macOS 26 or later. A Mac with an Intel processor, or with a macOS older than 26, uses the jar.
 - On Linux and macOS: `claude`, `git`, `kill`, `tmux`, `jq`, and `curl` on the `PATH`. Linux also needs
   `setsid`. macOS also needs `perl`, and macOS includes it. On macOS, Homebrew installs a missing command, for
   example `brew install tmux`.
+- On Windows: Git for Windows, and `claude` and `git` on the `PATH`. The worker finds the `sh` of Git for Windows.
 - A provider: a `claude` login with your Claude subscription, or an Anthropic API key. See
   [Providers](docs/providers.md).
 - A `gh` login, or a GitHub token in `FACTORY_GITHUB_TOKEN`.
@@ -103,6 +104,9 @@ procedure on the machine that runs the worker, after you get the items in "Requi
 7. Pull the default branch in your clone, to get `.factory/run.sh`.
 8. Run `.factory/run.sh`. This script starts the worker with the latest release of the factory.
 
+On Windows, `run.sh` does not start the worker. Do the steps of
+[Install the factory on Windows](docs/getting-started.md#install-the-factory-on-windows).
+
 The factory is now ready to work. When the worker starts, it writes the address of the board, for example
 `The web page is at http://127.0.0.1:8090/`. Open this address in your browser. If you gave a password to
 `create`, the board asks for it once on each device.
@@ -110,8 +114,8 @@ The factory is now ready to work. When the worker starts, it writes the address 
 The board shows the columns of the workflow: Queued, In progress, In review, Waits for you, Blocked, and
 Done. Each issue of the factory is a card that moves from column to column. The column
 "Waits for you" holds the issues that need you, for example to approve a merge. The buttons on a card let you
-approve the merge, block the issue, or talk to its agent. Only the subscription has the live mode, so with an
-API key you cannot talk to the agent.
+approve the merge, block the issue, or talk to its agent. Only the subscription has the live mode, and only on
+Linux and macOS. Thus with an API key, or on Windows, you cannot talk to the agent.
 
 To give the factory an issue, add the label `factory` to the issue on GitHub. At its next poll, the worker
 takes the issue, and its card shows in Queued. When the work is done, the issue has a pull request with the

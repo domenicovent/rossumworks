@@ -1,6 +1,7 @@
 package com.meterian.factory;
 
 import com.meterian.factory.Main.StartupException;
+import com.meterian.factory.build.BuildShell;
 import com.meterian.factory.configuration.ProviderName;
 import com.meterian.factory.process.ChildEnvironment;
 import com.meterian.factory.process.CommandLookup;
@@ -21,6 +22,8 @@ public final class StartChecks {
 
     private static final String API_KEY_VARIABLE = "ANTHROPIC_API_KEY";
     private static final String TOKEN_VARIABLE = "FACTORY_GITHUB_TOKEN";
+    static final String NO_BUILD_SHELL_MESSAGE = "The factory needs the sh of Git for Windows to run the build "
+            + "command. Install Git for Windows, or put sh on the PATH.";
     private static final Duration TOKEN_COMMAND_TIMEOUT = Duration.ofSeconds(30);
     private static final System.Logger LOGGER = System.getLogger(StartChecks.class.getName());
 
@@ -52,12 +55,12 @@ public final class StartChecks {
     }
 
     /**
-     * The commands that the factory runs on the system. Windows has no live mode yet, and the sh of Git for
-     * Windows runs the build command. On Linux and macOS, the program that starts a process group differs.
+     * The commands that the factory finds on the PATH. Windows has no live mode, and BuildShell finds the sh of Git
+     * for Windows. On Linux and macOS, the program that starts a process group differs.
      */
     public static List<String> listRequiredCommands(String claudeCommand, OperatingSystem operatingSystem) {
         if (operatingSystem == OperatingSystem.WINDOWS) {
-            return List.of(claudeCommand, "git", "sh");
+            return List.of(claudeCommand, "git");
         }
         String processGroupProgram = new ProcessGroupLauncher(operatingSystem).program();
         return List.of(claudeCommand, "git", processGroupProgram, "kill", "tmux", "jq");
@@ -68,6 +71,11 @@ public final class StartChecks {
         if (!missing.isEmpty()) {
             throw new StartupException("The factory needs these commands on the PATH: " + String.join(", ", missing));
         }
+    }
+
+    /** Gives the sh that runs the build command. Call it after verifyCommandsOnPath, which checks git. */
+    public static String verifyBuildShell(Map<String, String> environment) throws StartupException {
+        return BuildShell.locate(environment).orElseThrow(() -> new StartupException(NO_BUILD_SHELL_MESSAGE));
     }
 
     public static String readToken(Map<String, String> environment, TokenSource ghToken) throws StartupException {

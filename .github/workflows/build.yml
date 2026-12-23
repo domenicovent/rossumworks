@@ -40,12 +40,11 @@ jobs:
           path: target/surefire-reports/
           retention-days: 7
 
-  # Informational until the Windows support is complete: a failure does not block a merge.
+  # The branch protection makes this job a required check, the same as the job build. A failure blocks a merge.
   windows:
     name: Build and test on Windows
     runs-on: windows-latest
     timeout-minutes: 30
-    continue-on-error: true
     defaults:
       run:
         shell: bash

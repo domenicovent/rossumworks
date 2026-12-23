@@ -16,20 +16,38 @@ You need the items in the "Requirements" section of the README. You also need th
 
 ### On Windows
 
-The support of Windows is not complete. The worker starts, and the board opens. Some parts of the work do not
-run on Windows yet. On native Windows 10 or 11 on x64, you need these items in place of the list of the README:
+The worker works on native Windows 10 and 11 on x64, with the jar and without the live mode. The worker does all
+the work of an issue, from the label `factory` to the merge. On Windows, you need these items in place of the
+list of the README:
 
 - A JDK 25 or later, for example Temurin 25. Windows has no native program, so you use the jar.
 - Git for Windows. Its `sh` runs the build command and the hooks of the gatekeeper.
 - The `claude` CLI, that is, `claude.exe`. The native installer and npm both install it.
 - `gh`, with a login. Or a GitHub token in `FACTORY_GITHUB_TOKEN`.
 
-At start, the worker checks that `claude`, `git`, and `sh` are on the `PATH`. It finds a program with an
-extension of `PATHEXT`, so the name `claude` finds `claude.exe`. The worker does not use `kill`, `tmux`, `jq`,
-`setsid`, or `perl` on Windows.
+At start, the worker checks that `claude` and `git` are on the `PATH`. It finds a program with an extension of
+`PATHEXT`, so the name `claude` finds `claude.exe`. The worker does not use `kill`, `tmux`, `jq`, `setsid`, or
+`perl` on Windows.
 
-On Windows, the subscription has no live mode yet. The board shows no live buttons. An issue that needs a live
-conversation waits in "Waits for you", as with an API key.
+The worker also finds the `sh` of the build command. A `sh` on the `PATH` comes first. Else, the worker uses
+`bin\sh.exe` of the Git for Windows that has the `git` of the `PATH`. Thus PowerShell and cmd need only the
+folder `cmd` of Git for Windows on the `PATH`, as its installer sets it. When the worker finds no `sh`, it
+does not start, and it tells you to install Git for Windows.
+
+The git of the worker uses SSH with GitHub, and it ignores your `~/.gitconfig`. On Windows, it uses the
+Windows OpenSSH, `C:\Windows\System32\OpenSSH\ssh.exe`, when it exists. The worker never asks for the password
+of a key. Thus a key with a password must be in the Windows SSH agent. To set up the agent, do these steps:
+
+1. In PowerShell as administrator, run `Set-Service ssh-agent -StartupType Automatic`.
+2. In the same window, run `Start-Service ssh-agent`.
+3. In a normal window, run `C:\Windows\System32\OpenSSH\ssh-add.exe $HOME\.ssh\<your key>`.
+4. Run `C:\Windows\System32\OpenSSH\ssh.exe -T -o BatchMode=yes git@github.com`. It must greet you by your
+   GitHub name.
+
+The agent keeps the key after a restart of the computer.
+
+On Windows, the subscription has no live mode. The board shows no buttons Terminal and Browser. An issue that
+needs a live conversation waits in "Waits for you", as with an API key.
 
 On Windows, the private folders and the private files of the worker get an ACL with only your account, in
 place of the mode `0700` or `0600`. When the worker or `create` creates a work folder, or the worker creates a
@@ -120,7 +138,7 @@ from the source. See [Contributing](../CONTRIBUTING.md).
 `create` does these steps in this order:
 
 1. It checks that `claude`, `git`, `kill`, `tmux`, and `jq` are on the `PATH`. It also checks `setsid` on Linux,
-   and `perl` on macOS. On Windows, it checks only `claude`, `git`, and `sh`.
+   and `perl` on macOS. On Windows, it checks only `claude` and `git`, and it finds the `sh` of Git for Windows.
 2. It asks for the name of your GitHub repository and for the work folder. The **work folder** is the folder of the worker. The
    default is `~/.rossumworks/<owner>-<name>`.
 3. It asks for the address of the board, the terminal command of the live mode, and the provider. Then it

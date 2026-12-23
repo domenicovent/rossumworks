@@ -26,16 +26,24 @@ public final class BuildRunner {
     private static final String OUTPUT_NOT_ENDED = "The build output did not end.";
 
     private final Map<String, String> parentEnvironment;
+    private final String shellCommand;
     private final OperatingSystem operatingSystem = OperatingSystem.detect();
     private final ProcessGroupLauncher processGroupLauncher = new ProcessGroupLauncher(operatingSystem);
     private final RunningBuilds runningBuilds = new RunningBuilds();
 
+    /** A runner with the sh on the PATH. */
     public BuildRunner() {
-        this(System.getenv());
+        this(BuildShell.SHELL_COMMAND);
     }
 
-    BuildRunner(Map<String, String> parentEnvironment) {
+    /** A runner with the sh that BuildShell finds, for example the sh of Git for Windows. */
+    public BuildRunner(String shellCommand) {
+        this(System.getenv(), shellCommand);
+    }
+
+    BuildRunner(Map<String, String> parentEnvironment, String shellCommand) {
         this.parentEnvironment = parentEnvironment;
+        this.shellCommand = shellCommand;
     }
 
     /** Ends the build that runs in the worktree, for example on a block of the issue. */
@@ -101,7 +109,7 @@ public final class BuildRunner {
     private Process startProcess(Path worktree, BuildSettings settings) throws IOException {
         Map<String, String> environment = new LinkedHashMap<>(parentEnvironment);
         environment.putAll(settings.environment());
-        ProcessBuilder builder = processGroupLauncher.prepare(List.of("sh", "-c", settings.command()),
+        ProcessBuilder builder = processGroupLauncher.prepare(List.of(shellCommand, "-c", settings.command()),
                 ClaudeCommand.environment(environment));
         builder.directory(worktree.toFile());
         builder.redirectErrorStream(true);
