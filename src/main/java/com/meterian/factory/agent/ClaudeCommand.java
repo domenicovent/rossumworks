@@ -72,7 +72,7 @@ public final class ClaudeCommand {
      * @param pluginDirectory the live plugin, with the command /factory:continue
      * @param allowedTools the allowed tools of the definition of the issue
      */
-    public static List<String> liveArguments(ClaudeSettings settings, int issueNumber, UUID sessionId,
+    public static List<String> createLiveArguments(ClaudeSettings settings, int issueNumber, UUID sessionId,
                                              Path settingsFile, Path pluginDirectory, List<String> allowedTools) {
         List<String> arguments = new ArrayList<>();
         arguments.addAll(List.of("--resume", sessionId.toString()));

@@ -16,8 +16,8 @@ What is the same as with `tmux`:
   plugin, the language rule, and the tool lists. On Windows, the command also gets `--no-chrome`, because Claude
   shows a dialog about the Chrome extension, and then the conversation does not open.
 - The environment: the filter of the agent sessions, with no GitHub token and no Anthropic credential.
-- The screen rules, in `RemoteControlLinkWaiter`: the worker answers the trust prompt with Down and Enter, again
-  when Claude loses the keys, and it reads the link on the status line of Remote Control.
+- The rules for the screen, in `RemoteControlLinkWaiter`: the worker answers the trust prompt with Down and Enter,
+  again when Claude loses the keys, and it reads the link on the status line of Remote Control.
 
 What is different:
 
@@ -33,7 +33,7 @@ What is different:
 - **WinPty, the default of `pty4j`.** We rejected it. ConPTY is the pseudo-terminal of Windows 10 and later, and
   the prototype used it.
 - **A web terminal in the board.** We rejected it, because Remote Control works on Windows. It stays the
-  alternative if Remote Control stops to work on Windows.
+  alternative if Remote Control does not work on Windows in the future.
 - **`tmux` in WSL or in the MSYS of Git for Windows.** We rejected it. `claude.exe` is a Windows program, and the
   worker would need one more environment to install and to check.
 - **Our own VT parser.** We rejected it. Claude Code draws its screen with cursor moves and partial updates, so the

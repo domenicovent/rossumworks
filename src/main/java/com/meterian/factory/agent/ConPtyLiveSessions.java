@@ -46,7 +46,10 @@ public final class ConPtyLiveSessions implements LiveSessions {
         useNativeFolder(nativeFolder);
     }
 
-    /** On any failure after the start, the session is closed: the record never knows of a session that is left. */
+    /**
+     * On any failure after the start, the worker closes the session: the record never knows of a session that is
+     * left.
+     */
     @Override
     public String open(int issueNumber, UUID sessionId, Path worktree, List<String> allowedTools)
             throws LiveSessionException {
@@ -107,7 +110,7 @@ public final class ConPtyLiveSessions implements LiveSessions {
         List<String> command = new ArrayList<>();
         command.add(locateProgram(environment));
         command.add("--no-chrome");
-        command.addAll(ClaudeCommand.liveArguments(settings, issueNumber, sessionId, settingsFile,
+        command.addAll(ClaudeCommand.createLiveArguments(settings, issueNumber, sessionId, settingsFile,
                 liveFiles.pluginDirectory(), allowedTools));
         return command;
     }

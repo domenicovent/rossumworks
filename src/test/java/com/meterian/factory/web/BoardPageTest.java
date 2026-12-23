@@ -142,7 +142,8 @@ class BoardPageTest {
                 .map(IssueCard::issueNumber).collect(Collectors.toSet());
         return new PageModel(snapshot, NOW, 2, 2, limits, reviewNames, inBlockTarget, IsolationMode.SAME_USER, POLL_INTERVAL,
                 usageWindows, phasesResumeAt, Optional.empty(), contexts, continueRequested, rememberedLabels, enterPlaces,
-                "MeterianHQ/target", viewerOnThisMachine, LiveAccess.REMOTE_CONTROL_AND_TERMINAL, warning, FactoryState.RUNNING, false,
+                "MeterianHQ/target", viewerOnThisMachine, LiveAccess.REMOTE_CONTROL_AND_TERMINAL, warning,
+                FactoryState.RUNNING, false,
                 DEFAULT_COLUMNS, Optional.empty());
     }
 

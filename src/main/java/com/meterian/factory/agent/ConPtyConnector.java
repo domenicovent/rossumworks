@@ -61,7 +61,7 @@ final class ConPtyConnector implements TtyConnector {
         return "claude";
     }
 
-    /** The live session ends the process: the emulator only stops to read. */
+    /** The live session ends the process: the emulator only stops its reads. */
     @Override
     public void close() {
     }

@@ -100,12 +100,12 @@ class ConPtyLiveSessionsTest {
 
     @Test
     void theSessionGetsNoGitHubTokenAndNoAnthropicCredential() throws Exception {
-        Map<String, String> parent = new HashMap<>(System.getenv());
-        parent.put("ANTHROPIC_API_KEY", "a");
-        parent.put("anthropic_auth_token", "b");
-        parent.put("GH_TOKEN", "c");
-        parent.put("github_token", "d");
-        sessions = sessionsFor(Map.of(), parent, SUCCESS_TIMEOUT);
+        Map<String, String> parentEnvironment = new HashMap<>(System.getenv());
+        parentEnvironment.put("ANTHROPIC_API_KEY", "a");
+        parentEnvironment.put("anthropic_auth_token", "b");
+        parentEnvironment.put("GH_TOKEN", "c");
+        parentEnvironment.put("github_token", "d");
+        sessions = sessionsFor(Map.of(), parentEnvironment, SUCCESS_TIMEOUT);
 
         sessions.open(ISSUE_NUMBER, UUID.randomUUID(), worktree, TestTools.ALLOWED_TOOLS);
 
@@ -179,14 +179,14 @@ class ConPtyLiveSessionsTest {
                         + " Use the button Browser.");
     }
 
-    private ConPtyLiveSessions sessionsFor(Map<String, String> options, Map<String, String> parent,
+    private ConPtyLiveSessions sessionsFor(Map<String, String> options, Map<String, String> parentEnvironment,
             Duration openTimeout) throws IOException, URISyntaxException {
-        return new ConPtyLiveSessions(settingsFor(options), liveFiles, parent, openTimeout, NATIVE_FOLDER);
+        return new ConPtyLiveSessions(settingsFor(options), liveFiles, parentEnvironment, openTimeout, NATIVE_FOLDER);
     }
 
     /** Windows cannot start an sh script, so a command file gives the wrapper script to the sh of Git for Windows. */
     private ClaudeSettings settingsFor(Map<String, String> options) throws IOException, URISyntaxException {
-        Path fake = Path.of(getClass().getResource("/fake-claude-live.sh").toURI());
+        Path fakeClaudeScript = Path.of(getClass().getResource("/fake-claude-live.sh").toURI());
         Path wrapper = directory.resolve("claude-wrapper.sh");
         StringBuilder script = new StringBuilder("#!/bin/sh\n");
         Map<String, String> variables = new TreeMap<>(options);
@@ -196,7 +196,7 @@ class ConPtyLiveSessionsTest {
         variables.put("FAKE_CLAUDE_ANSWER", ShellPaths.toForwardSlashes(directory.resolve("answer.txt")));
         variables.forEach((name, value) -> script.append("export ").append(name).append("='").append(value)
                 .append("'\n"));
-        script.append("exec bash '").append(ShellPaths.toForwardSlashes(fake)).append("' \"$@\"\n");
+        script.append("exec bash '").append(ShellPaths.toForwardSlashes(fakeClaudeScript)).append("' \"$@\"\n");
         Files.writeString(wrapper, script);
         Path commandFile = WindowsCommandFiles.write(directory.resolve("claude.cmd"), wrapper);
         return new ClaudeSettings(commandFile.toString(), ClaudeSettings.DEFAULT_DISALLOWED_TOOLS);

@@ -7,7 +7,7 @@ import java.util.regex.Matcher;
 
 /**
  * Waits until the screen of a live session shows the Remote Control link, and answers the trust prompt of Claude
- * Code on the way. The rules are the same with tmux and with ConPTY.
+ * Code before the link shows. The rules are the same with tmux and with ConPTY.
  */
 final class RemoteControlLinkWaiter {
 
@@ -81,7 +81,10 @@ final class RemoteControlLinkWaiter {
         return promptSettled && answerLost;
     }
 
-    /** Claude Code accepts the trust prompt with Down, then Enter. Down is not sent again on the yes. */
+    /**
+     * Claude Code accepts the trust prompt with Down, then Enter. When the yes is already selected, the worker sends
+     * only Enter.
+     */
     private static void answerTheTrustPrompt(LiveScreen screen, String text) throws LiveSessionException {
         if (!isTheYesSelected(text)) {
             screen.pressDown();

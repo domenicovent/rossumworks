@@ -128,7 +128,7 @@ public final class Main {
     private static final Duration LOOP_END_TIMEOUT = Duration.ofMinutes(1);
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
     private static final String CLAUDE_HOME_VARIABLE = "CLAUDE_CONFIG_DIR";
-    /** The folder of the work folder where pty4j copies its native files on Windows. */
+    /** The subfolder of the work folder where pty4j copies its native files on Windows. */
     private static final String PTY4J_NATIVE_FOLDER = "pty4j";
     private static final String LAN_WARNING = "The web page is open to the LAN with plain HTTP. "
             + "Another device on the LAN can read the password and the cookie.";
@@ -446,7 +446,8 @@ public final class Main {
         DefinitionSource definitions = prepareFeatureDefinitions(configuration, gitHub, git, source);
         DefinitionReport.describe(definition, definitions).forEach(errors::println);
         BuildRunner buildRunner = new BuildRunner(StartChecks.verifyBuildShell(System.getenv()));
-        LiveSessions liveSessions = createLiveSessions(configuration, provider, liveFiles, OperatingSystem.detect());
+        LiveAccess liveAccess = LiveAccess.find(provider.hasLiveMode(), OperatingSystem.detect());
+        LiveSessions liveSessions = createLiveSessions(configuration, liveAccess, liveFiles);
         IssueWorkflow workflow = createWorkflow(configuration, gitHub, git, agentRunner, buildRunner,
                 workerLogin, liveSessions, shared, definitions, retries);
         ExecutorService executor = Executors.newFixedThreadPool(configuration.limits().parallelIssues());
@@ -455,8 +456,7 @@ public final class Main {
         Worker worker = new Worker(configuration, gitHub, workflow, definitions, phaseStopper, shared.pageRequests(),
                 workerLogin, executor, liveSessions, Clock.systemUTC(), shared.board(), shared.factorySwitch(),
                 shared.collectionSwitch(), shared.lostIssues(), shared.events());
-        Optional<WebServer> webServer = createWebServer(configuration, shared, liveSessions,
-                LiveAccess.find(provider.hasLiveMode(), OperatingSystem.detect()),
+        Optional<WebServer> webServer = createWebServer(configuration, shared, liveSessions, liveAccess,
                 createLabelWriter(gitHub),
                 definitions, () -> worker.findFeatureWarning().or(definitions::warning),
                 worker::countUsedSlots, worker::countRunningWork, worker::requestEarlyPoll, claudeHome);
@@ -503,17 +503,15 @@ public final class Main {
      * API key mode has no live mode: an interactive claude gets no answer with the key. With the subscription, Windows
      * opens the live session in ConPTY, and Linux and macOS open it in tmux.
      */
-    static LiveSessions createLiveSessions(FactoryConfiguration configuration, Provider provider,
-                                           LiveFiles liveFiles, OperatingSystem operatingSystem) {
-        if (!provider.hasLiveMode()) {
-            return UnavailableLiveSessions.createForApiKey();
-        }
-        if (operatingSystem == OperatingSystem.WINDOWS) {
-            return new ConPtyLiveSessions(configuration.claude(), liveFiles, System.getenv(),
+    static LiveSessions createLiveSessions(FactoryConfiguration configuration, LiveAccess liveAccess,
+                                           LiveFiles liveFiles) {
+        return switch (liveAccess) {
+            case NONE -> UnavailableLiveSessions.createForApiKey();
+            case REMOTE_CONTROL -> new ConPtyLiveSessions(configuration.claude(), liveFiles, System.getenv(),
                     LiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.workDirectory().resolve(PTY4J_NATIVE_FOLDER));
-        }
-        return new TmuxLiveSessions(configuration.claude(), liveFiles, System.getenv(),
-                LiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.terminalCommand());
+            case REMOTE_CONTROL_AND_TERMINAL -> new TmuxLiveSessions(configuration.claude(), liveFiles,
+                    System.getenv(), LiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.terminalCommand());
+        };
     }
 
     /** With --definition, the definition folder. Else, the folder .factory of the default branch. */

@@ -50,7 +50,10 @@ public final class TmuxLiveSessions implements LiveSessions {
         this.terminalWindow = terminalWindow;
     }
 
-    /** On any failure after the start, the session is closed: the record never knows of a session that is left. */
+    /**
+     * On any failure after the start, the worker closes the session: the record never knows of a session that is
+     * left.
+     */
     @Override
     public String open(int issueNumber, UUID sessionId, Path worktree, List<String> allowedTools)
             throws LiveSessionException {
@@ -173,7 +176,7 @@ public final class TmuxLiveSessions implements LiveSessions {
         words.addAll(List.of("exec", "env", "-i"));
         words.addAll(createEnvironmentAssignments());
         words.add(settings.command());
-        words.addAll(ClaudeCommand.liveArguments(settings, issueNumber, sessionId, settingsFile,
+        words.addAll(ClaudeCommand.createLiveArguments(settings, issueNumber, sessionId, settingsFile,
                 liveFiles.pluginDirectory(), allowedTools));
         return "#!/bin/bash\n" + ShellQuoting.join(words) + "\n";
     }
