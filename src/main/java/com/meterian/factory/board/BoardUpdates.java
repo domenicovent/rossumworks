@@ -18,7 +18,15 @@ public interface BoardUpdates {
         }
 
         @Override
+        public void forgetIssue(int issueNumber) {
+        }
+
+        @Override
         public void recordRequestChange() {
+        }
+
+        @Override
+        public void recordLabelRemoved(int issueNumber, String label) {
         }
     };
 
@@ -26,6 +34,12 @@ public interface BoardUpdates {
 
     void recordIssue(Issue issue, IssueRecord record);
 
+    /** Removes the card of an issue that the worker does not take now. */
+    void forgetIssue(int issueNumber);
+
     /** A request outside the board changed, so the page must show its waiting state now. */
     void recordRequestChange();
+
+    /** Removes the label from the card at once, so the card shows no request that the worker refused. */
+    void recordLabelRemoved(int issueNumber, String label);
 }

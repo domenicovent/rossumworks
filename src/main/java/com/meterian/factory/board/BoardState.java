@@ -64,6 +64,15 @@ public final class BoardState implements BoardUpdates {
         markChanged();
     }
 
+    /** Without a card, nothing changes, so the open pages get no update. */
+    @Override
+    public synchronized void forgetIssue(int issueNumber) {
+        pageLabelsByNumber.remove(issueNumber);
+        if (cardsByNumber.remove(issueNumber) != null) {
+            markChanged();
+        }
+    }
+
     @Override
     public synchronized void recordRequestChange() {
         markChanged();
@@ -78,6 +87,20 @@ public final class BoardState implements BoardUpdates {
         pageLabelsByNumber.computeIfAbsent(issueNumber, number -> new HashMap<>()).put(label, POLLS_FOR_A_PAGE_LABEL);
         Set<String> labels = new HashSet<>(card.labels());
         labels.add(label);
+        cardsByNumber.put(issueNumber,
+                new IssueCard(issueNumber, card.title(), labels, card.record(), card.doneAt()));
+        markChanged();
+    }
+
+    @Override
+    public synchronized void recordLabelRemoved(int issueNumber, String label) {
+        IssueCard card = cardsByNumber.get(issueNumber);
+        if (card == null) {
+            return;
+        }
+        pageLabelsByNumber.getOrDefault(issueNumber, new HashMap<>()).remove(label);
+        Set<String> labels = new HashSet<>(card.labels());
+        labels.remove(label);
         cardsByNumber.put(issueNumber,
                 new IssueCard(issueNumber, card.title(), labels, card.record(), card.doneAt()));
         markChanged();

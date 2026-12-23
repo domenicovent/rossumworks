@@ -31,6 +31,9 @@ More than one person can run a factory on the same repository at the same time. 
 of their own account. The assignee of an issue decides which factory works on it. See
 [More than one factory](docs/multiple-factories.md).
 
+One person can also run several factories at the same time: a normal factory, and one factory for each large
+feature. See [A factory for one feature](#a-factory-for-one-feature).
+
 ### The Claude sessions
 
 The worker starts three types of `claude` session for an issue:
@@ -46,9 +49,8 @@ The folder `.factory` of your repository holds the definition of **the workflow*
 transitions, the prompts of the sessions, the build command, and the target branch of the merges. You can also keep the definition in a folder outside the repository. See
 [Factory definition](docs/factory-definition.md), section 17. The default workflow follows this flow:
 
-1. You add the label `factory` to an issue.
-2. At its next poll, the worker assigns the issue to the GitHub account of its token. It writes the status
-   comment on the issue.
+1. You assign an issue to the GitHub account of the token of the worker, and you add the label `factory`.
+2. At its next poll, the worker takes the issue. It writes the status comment on the issue.
 3. The worker makes a separate worktree for the issue. The agent writes the change in this worktree.
 4. The worker builds the change with the build command of your repository, for example `./mvnw verify`. This
    command must compile the program and run its tests, because it is the first check of each change. When the
@@ -111,10 +113,11 @@ Done. Each issue of the factory is a card that moves from column to column. The 
 approve the merge, block the issue, or talk to its agent. Only the subscription has the live mode, so with an
 API key you cannot talk to the agent.
 
-To give the factory an issue, add the label `factory` to the issue on GitHub. At its next poll, the worker
-takes the issue, and its card shows in Queued. When the work is done, the issue has a pull request with the
-change. You can give the factory as many issues as you want. By default, the worker works on two issues at
-the same time, and the others wait in Queued. See [Configuration](docs/configuration.md).
+To give the factory an issue, assign the issue to the GitHub account of the token, and add the label
+`factory`. At its next poll, the worker takes the issue, and its card shows in Queued. When the work is done,
+the issue has a pull request with the change. You can give the factory as many issues as you want. By default,
+the worker works on two issues at the same time, and the others wait in Queued. See
+[Configuration](docs/configuration.md).
 
 [Getting started](docs/getting-started.md) gives the full procedure and the parameters of `create`.
 [Web page](docs/web-page.md) tells all about the board and its buttons.
@@ -139,6 +142,18 @@ A quick factory can find an issue that another factory started with another defi
 issue. Push Continue on its card to continue with the current definition, and keep the work. If this machine has
 no worktree of the issue, the worker makes it from the pushed branch, and builds and reviews the change again.
 
+## A factory for one feature
+
+A large feature needs many issues, and these issues must not reach `main` one by one. A **feature factory** takes only
+the direct sub-issues of one feature issue, and merges them into one long-lived branch. It can run at the same time as
+your normal factory:
+
+```bash
+.factory/run.sh --feature 170 --feature-branch feature/container-isolation
+```
+
+Before you start it, upgrade all the factories of the repository. See [A factory for one feature](docs/feature-factory.md).
+
 ## Documents
 
 | Page | Read it when you want to |
@@ -152,6 +167,7 @@ no worktree of the issue, the worker makes it from the pushed branch, and builds
 | [Web page](docs/web-page.md) | use the board, its buttons, and Stop and Start |
 | [A worker on a cloud VM](docs/cloud-worker.md) | run the worker on a Linux VM in the cloud, and use it from your computer |
 | [More than one factory](docs/multiple-factories.md) | run more than one factory on one repository |
+| [A factory for one feature](docs/feature-factory.md) | work on a large feature on its own branch |
 | [Events](docs/events.md) | watch the worker from a script or a monitoring agent |
 | [Factory definition](docs/factory-definition.md) | change the workflow, the prompts, the build, or the target branch of the merges |
 | [Legal considerations](docs/legal-considerations.md) | know the terms of Anthropic about the providers |

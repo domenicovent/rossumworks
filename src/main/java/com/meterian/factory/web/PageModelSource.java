@@ -6,6 +6,7 @@ import com.meterian.factory.agent.LiveSessions;
 import com.meterian.factory.board.BoardSnapshot;
 import com.meterian.factory.board.BoardState;
 import com.meterian.factory.board.IssueCard;
+import com.meterian.factory.board.CollectionSwitch;
 import com.meterian.factory.board.FactorySwitch;
 import com.meterian.factory.board.FactoryState;
 import com.meterian.factory.configuration.FactoryConfiguration;
@@ -34,6 +35,7 @@ public final class PageModelSource {
 
     private final BoardState board;
     private final FactorySwitch factorySwitch;
+    private final CollectionSwitch collectionSwitch;
     private final UsageTracker usage;
     private final PhaseGuard guard;
     private final ContextTracker contexts;
@@ -45,20 +47,21 @@ public final class PageModelSource {
     private final FactoryConfiguration configuration;
     private final DefinitionLookup definitions;
     private final IssueDefinitionFacts facts;
-    private final Supplier<Optional<String>> definitionWarning;
+    private final Supplier<Optional<String>> warning;
     private final IntSupplier usedSlots;
     private final IntSupplier runningWork;
     private final Clock clock;
 
-    public PageModelSource(BoardState board, FactorySwitch factorySwitch, UsageTracker usage, PhaseGuard guard,
-            ContextTracker contexts,
+    public PageModelSource(BoardState board, FactorySwitch factorySwitch, CollectionSwitch collectionSwitch,
+            UsageTracker usage, PhaseGuard guard, ContextTracker contexts,
             LiveContextReader liveContexts, LiveSessions liveSessions, boolean liveModeAvailable,
             PageRequests pageRequests,
             WorkspaceLayout layout, FactoryConfiguration configuration, DefinitionLookup definitions,
-            Supplier<Optional<String>> definitionWarning, IntSupplier usedSlots, IntSupplier runningWork,
+            Supplier<Optional<String>> warning, IntSupplier usedSlots, IntSupplier runningWork,
             Clock clock) {
         this.board = board;
         this.factorySwitch = factorySwitch;
+        this.collectionSwitch = collectionSwitch;
         this.usage = usage;
         this.guard = guard;
         this.contexts = contexts;
@@ -70,7 +73,7 @@ public final class PageModelSource {
         this.configuration = configuration;
         this.definitions = definitions;
         this.facts = new IssueDefinitionFacts(definitions);
-        this.definitionWarning = definitionWarning;
+        this.warning = warning;
         this.usedSlots = usedSlots;
         this.runningWork = runningWork;
         this.clock = clock;
@@ -89,8 +92,9 @@ public final class PageModelSource {
                 configuration.isolationMode(), configuration.limits().pollInterval(), usage.windows(),
                 guard.resumesAt(), guard.findBudgetStatus(), readContexts(snapshot), readContinueRequests(snapshot),
                 readRememberedLabels(snapshot), readEnterPlaces(snapshot), configuration.repository().fullName(),
-                viewerOnThisMachine, liveModeAvailable, definitionWarning.get(),
-                FactoryState.find(factorySwitch.isStopRequested(), runningWork.getAsInt()), readColumns());
+                viewerOnThisMachine, liveModeAvailable, warning.get(),
+                FactoryState.find(factorySwitch.isStopRequested(), runningWork.getAsInt()),
+                collectionSwitch.isPaused(), readColumns(), configuration.feature());
     }
 
     private List<String> readColumns() {

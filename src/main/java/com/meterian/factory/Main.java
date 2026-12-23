@@ -8,6 +8,7 @@ import com.meterian.factory.agent.LiveSessions;
 import com.meterian.factory.agent.TmuxLiveSessions;
 import com.meterian.factory.agent.UnavailableLiveSessions;
 import com.meterian.factory.board.BoardState;
+import com.meterian.factory.board.CollectionSwitch;
 import com.meterian.factory.board.FactorySwitch;
 import com.meterian.factory.build.BuildRunner;
 import com.meterian.factory.configuration.ConfigurationException;
@@ -24,9 +25,16 @@ import com.meterian.factory.definition.DefinitionLookup;
 import com.meterian.factory.definition.DefinitionSource;
 import com.meterian.factory.definition.FolderDefinitionVersions;
 import com.meterian.factory.definition.GitDefinitionVersions;
+import com.meterian.factory.events.ConsoleLines;
+import com.meterian.factory.events.EventLines;
+import com.meterian.factory.events.EventLinesFanOut;
 import com.meterian.factory.events.EventsFile;
 import com.meterian.factory.events.FactoryVersion;
 import com.meterian.factory.events.WorkerEvents;
+import com.meterian.factory.feature.FeatureDefinitionSource;
+import com.meterian.factory.feature.FeatureIssueCheck;
+import com.meterian.factory.feature.FeatureStart;
+import com.meterian.factory.feature.WorkFolderLock;
 import com.meterian.factory.git.Gatekeeper;
 import com.meterian.factory.git.Git;
 import com.meterian.factory.git.GitException;
@@ -47,12 +55,14 @@ import com.meterian.factory.setup.DefaultDefinitionChooser;
 import com.meterian.factory.setup.RunningProgram;
 import com.meterian.factory.setup.SystemSetupConsole;
 import com.meterian.factory.setup.WorkerFileFinder;
+import com.meterian.factory.state.FeatureTarget;
 import com.meterian.factory.usage.ContextTracker;
 import com.meterian.factory.usage.CostEvents;
 import com.meterian.factory.usage.PhaseGuard;
 import com.meterian.factory.usage.UsageProbe;
 import com.meterian.factory.usage.UsageTracker;
 import com.meterian.factory.web.BoardPage;
+import com.meterian.factory.web.ConsoleRenderer;
 import com.meterian.factory.web.LabelWriter;
 import com.meterian.factory.web.NoPasswordLogin;
 import com.meterian.factory.web.PageActions;
@@ -92,7 +102,10 @@ import java.util.concurrent.Executors;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
-/** The command line: run [--config <file> | --defaults] [--definition <folder>], hash-password, or create. */
+/**
+ * The command line: run [--config <file> | --defaults] [--definition <folder>]
+ * [--feature <issue> --feature-branch <branch>], hash-password, or create.
+ */
 public final class Main {
 
     public static final int EXIT_SUCCESS = 0;
@@ -113,6 +126,7 @@ public final class Main {
     private static final String CLAUDE_HOME_VARIABLE = "CLAUDE_CONFIG_DIR";
     private static final String LAN_WARNING = "The web page is open to the LAN with plain HTTP. "
             + "Another device on the LAN can read the password and the cookie.";
+    private static final String SESSION_COOKIE_NAME = "factory_session";
     private static final String NO_PASSWORD_NOTE = "The web page has no password.";
     private static final String LAN_WITHOUT_PASSWORD_WARNING = "The web page is open to the LAN without a password. "
             + "Every device on the LAN can use the page.";
@@ -127,7 +141,8 @@ public final class Main {
 
     /** The objects in memory that the worker, the workflow, and the page share. Main makes each one once. */
     record SharedState(BoardState board, ContextTracker contexts, PageRequests pageRequests, UsageTracker usage,
-                       PhaseGuard guard, FactorySwitch factorySwitch, LostIssues lostIssues, WorkerEvents events) {
+                       PhaseGuard guard, FactorySwitch factorySwitch, CollectionSwitch collectionSwitch,
+                       LostIssues lostIssues, WorkerEvents events, ConsoleLines consoleLines) {
 
         static SharedState create(FactoryConfiguration configuration) throws StartupException {
             return create(configuration, new SubscriptionProvider());
@@ -136,12 +151,17 @@ public final class Main {
         /** The budget of API key mode uses the time zone of this machine for its midnight. */
         static SharedState create(FactoryConfiguration configuration, Provider provider) throws StartupException {
             UsageTracker usage = new UsageTracker(configuration.limits().usageThreshold(), Clock.systemUTC());
+            BoardState board = new BoardState(Clock.systemUTC());
             EventsFile eventsFile = EventsFile.inWorkFolder(configuration.workDirectory());
-            WorkerEvents events = new WorkerEvents(eventsFile, Clock.systemUTC());
+            ConsoleLines consoleLines = ConsoleLines.readFrom(eventsFile.file());
+            EventLines destinations = new EventLinesFanOut(List.of(eventsFile, consoleLines,
+                    line -> board.recordRequestChange()));
+            WorkerEvents events = new WorkerEvents(destinations, Clock.systemUTC());
             PhaseGuard guard = createGuard(provider, usage, new CostEvents(eventsFile.file(), events));
-            return new SharedState(new BoardState(Clock.systemUTC()), new ContextTracker(),
+            return new SharedState(board, new ContextTracker(),
                     new PageRequests(Clock.systemUTC()), usage, guard,
-                    new FactorySwitch(configuration.workDirectory()), new LostIssues(), events);
+                    new FactorySwitch(configuration.workDirectory()),
+                    new CollectionSwitch(configuration.workDirectory()), new LostIssues(), events, consoleLines);
         }
 
         private static PhaseGuard createGuard(Provider provider, UsageTracker usage, CostEvents costEvents)
@@ -199,7 +219,7 @@ public final class Main {
     static int create(List<String> arguments, PrintStream output, PrintStream errors) {
         CreateCommand command = new CreateCommand(new SystemSetupConsole(), System.getenv(), output, errors,
                 StartChecks::readTokenFromGh, new ProcessGit(),
-                (repository, token) -> new HttpGitHubClient(GITHUB_API, token, repository, createHttpClient()),
+                Main::connectToGitHub,
                 Path.of("").toAbsolutePath(), Path.of(System.getProperty("user.home")), RunningProgram.find());
         return command.run(arguments);
     }
@@ -255,28 +275,40 @@ public final class Main {
                    WorkerStarter workerStarter, Git git) {
         WorkerFileFinder finder = WorkerFileFinder.ofCurrentFolder(Path.of(System.getProperty("user.home")),
                 Path.of("").toAbsolutePath());
-        return run(arguments, environment, errors, ghToken, workerStarter, git, finder);
+        return run(arguments, environment, errors, ghToken, workerStarter, git, finder, Main::connectToGitHub);
     }
 
     static int run(String[] arguments, Map<String, String> environment, PrintStream errors,
                    StartChecks.TokenSource ghToken,
-                   WorkerStarter workerStarter, Git git, WorkerFileFinder finder) {
+                   WorkerStarter workerStarter, Git git, WorkerFileFinder finder,
+                   CreateCommand.GitHubConnector gitHubConnector) {
         try {
             RunOptions options = readRunOptions(arguments);
             LoadedConfiguration loaded = readConfiguration(options, finder, errors);
-            FactoryConfiguration configuration = loaded.configuration();
+            FactoryConfiguration configuration = options.feature()
+                    .map(loaded.configuration()::forFeature)
+                    .orElse(loaded.configuration());
             ConfigurationReport.describe(configuration, loaded.keysFromFile()).forEach(errors::println);
             Optional<Path> definitionFolder = options.verifyDefinitionFolder();
             RetrySettings retries = readRetrySettings();
             StartChecks.verifyCredential(environment, configuration.claude().provider());
             verifyCommands(configuration, environment.getOrDefault("PATH", ""));
-            Gatekeeper.ensure(configuration.gatekeeperDirectory().toAbsolutePath(), configuration.repository().sshUrl());
-            String token = StartChecks.readToken(environment, ghToken);
-            cloneRepositoryIfMissing(configuration, git);
-            DefinitionChoice definition = chooseDefinition(options, definitionFolder, configuration, git);
-            Provider provider = Providers.create(configuration, environment);
-            errors.println(provider.describe());
-            return workerStarter.start(configuration, provider, retries, token, errors, definition);
+            if (configuration.feature().isPresent()) {
+                String token = StartChecks.readToken(environment, ghToken);
+                new FeatureIssueCheck(gitHubConnector.connect(configuration.repository(), token))
+                        .verifyIsOpenIssue(configuration.feature().get().issueNumber());
+            }
+            WorkFolderUse workFolderUse = () -> {
+                Gatekeeper.ensure(configuration.gatekeeperDirectory().toAbsolutePath(),
+                        configuration.repository().sshUrl());
+                String token = StartChecks.readToken(environment, ghToken);
+                cloneRepositoryIfMissing(configuration, git);
+                DefinitionChoice definition = chooseDefinition(options, definitionFolder, configuration, git);
+                Provider provider = Providers.create(configuration, environment);
+                errors.println(provider.describe());
+                return workerStarter.start(configuration, provider, retries, token, errors, definition);
+            };
+            return runInWorkFolder(configuration, workFolderUse);
         } catch (StartupException | ConfigurationException | GitException | GitHubException exception) {
             errors.println(exception.getMessage());
             return EXIT_FAILURE;
@@ -284,6 +316,23 @@ public final class Main {
             Thread.currentThread().interrupt();
             errors.println("The factory was interrupted.");
             return EXIT_FAILURE;
+        }
+    }
+
+    /** The part of a run that writes into the work folder: the preparation of the folder, and then the worker. */
+    @FunctionalInterface
+    private interface WorkFolderUse {
+        int run() throws InterruptedException, StartupException;
+    }
+
+    /** Only a feature factory locks its work folder. It keeps the lock until its worker ends. */
+    private static int runInWorkFolder(FactoryConfiguration configuration, WorkFolderUse workFolderUse)
+            throws InterruptedException, StartupException {
+        if (configuration.feature().isEmpty()) {
+            return workFolderUse.run();
+        }
+        try (WorkFolderLock lock = WorkFolderLock.acquire(configuration.workDirectory())) {
+            return workFolderUse.run();
         }
     }
 
@@ -360,6 +409,10 @@ public final class Main {
         StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(configuration.claude().command()), path);
     }
 
+    private static GitHubClient connectToGitHub(RepositoryName repository, String token) {
+        return new HttpGitHubClient(GITHUB_API, token, repository, createHttpClient());
+    }
+
     static HttpClient createHttpClient() {
         return HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -372,15 +425,16 @@ public final class Main {
                                  DefinitionChoice definition)
             throws InterruptedException, StartupException {
         LiveFiles liveFiles = installLiveFiles(configuration);
-        GitHubClient gitHub = new HttpGitHubClient(GITHUB_API, token, configuration.repository(), createHttpClient());
+        GitHubClient gitHub = connectToGitHub(configuration.repository(), token);
         String workerLogin = gitHub.authenticatedLogin();
         SharedState shared = SharedState.create(configuration, provider);
         Path claudeHome = findClaudeHome(System.getenv(), Path.of(System.getProperty("user.home")));
         ClaudeAgentRunner agentRunner = new ClaudeAgentRunner(configuration.claude(), Clock.systemUTC(), claudeHome,
                 provider);
         Git git = new ProcessGit();
-        DefinitionSource definitions = createDefinitionSource(git, configuration, definition.folder());
-        definitions.refresh();
+        DefinitionSource source = createDefinitionSource(git, configuration, definition.folder());
+        source.refresh();
+        DefinitionSource definitions = prepareFeatureDefinitions(configuration, gitHub, git, source);
         DefinitionReport.describe(definition, definitions).forEach(errors::println);
         BuildRunner buildRunner = new BuildRunner();
         LiveSessions liveSessions = createLiveSessions(configuration, provider, liveFiles);
@@ -391,10 +445,10 @@ public final class Main {
                 new WorkspaceLayout(configuration.workDirectory()), liveSessions);
         Worker worker = new Worker(configuration, gitHub, workflow, definitions, phaseStopper, shared.pageRequests(),
                 workerLogin, executor, liveSessions, Clock.systemUTC(), shared.board(), shared.factorySwitch(),
-                shared.lostIssues(), shared.events());
+                shared.collectionSwitch(), shared.lostIssues(), shared.events());
         Optional<WebServer> webServer = createWebServer(configuration, shared, liveSessions, provider.hasLiveMode(),
                 createLabelWriter(gitHub),
-                definitions, definitions::warning,
+                definitions, () -> worker.findFeatureWarning().or(definitions::warning),
                 worker::countUsedSlots, worker::countRunningWork, worker::requestEarlyPoll, claudeHome);
         startWebServerIfPresent(webServer, configuration, errors, worker);
         ContinueMarkerWatcher continueMarkerWatcher = new ContinueMarkerWatcher(configuration.liveDirectory(), () -> {
@@ -421,6 +475,18 @@ public final class Main {
         errors.println("The factory stopped: a claude session did not use the credential of the provider "
                 + provider.name().configurationValue() + ".");
         return EXIT_CREDENTIAL_MISMATCH;
+    }
+
+    /** A feature factory starts its feature, and then merges into the feature branch. */
+    static DefinitionSource prepareFeatureDefinitions(FactoryConfiguration configuration, GitHubClient gitHub,
+                                                      Git git, DefinitionSource source)
+            throws StartupException {
+        if (configuration.feature().isEmpty()) {
+            return source;
+        }
+        FeatureTarget feature = configuration.feature().get();
+        new FeatureStart(gitHub, git.defaultBranch(configuration.cloneDirectory())).prepare(feature, source);
+        return new FeatureDefinitionSource(source, feature.branch());
     }
 
     /** API key mode has no live mode: an interactive claude gets no answer with the key. */
@@ -470,32 +536,40 @@ public final class Main {
      *
      * @param liveModeAvailable false when the provider has no live mode: the page then hides the live buttons
      * @param definitions       the definition version of each record, for the limits and the block target of its card
-     * @param definitionWarning the reason why the definition of the default branch does not load
+     * @param warning           the reason why the feature is not open, or why the definition does not load
      */
     static Optional<WebServer> createWebServer(FactoryConfiguration configuration, SharedState shared,
                                                LiveSessions liveSessions, boolean liveModeAvailable,
                                                LabelWriter labels, DefinitionLookup definitions,
-                                               Supplier<Optional<String>> definitionWarning,
+                                               Supplier<Optional<String>> warning,
                                                IntSupplier usedSlots, IntSupplier runningWork,
                                                Runnable earlyPollRequest,
                                                Path claudeHome) {
         return configuration.web().map(settings -> new WebServer(settings,
-                createLogin(settings),
-                new PageModelSource(shared.board(), shared.factorySwitch(), shared.usage(), shared.guard(),
+                createLogin(settings, configuration.feature()),
+                new PageModelSource(shared.board(), shared.factorySwitch(), shared.collectionSwitch(), shared.usage(),
+                        shared.guard(),
                         shared.contexts(), new LiveContextReader(claudeHome), liveSessions, liveModeAvailable,
                         shared.pageRequests(),
                         new WorkspaceLayout(configuration.workDirectory()), configuration, definitions,
-                        definitionWarning, usedSlots, runningWork, Clock.systemUTC()),
+                        warning, usedSlots, runningWork, Clock.systemUTC()),
                 new BoardPage(ZoneId.systemDefault()), shared.board(),
                 new PageActions(labels, shared.pageRequests(), liveSessions, liveModeAvailable, shared.board(),
-                        shared.factorySwitch(), earlyPollRequest, definitions)));
+                        shared.factorySwitch(), shared.collectionSwitch(), earlyPollRequest, definitions),
+                new ConsoleRenderer(shared.consoleLines(), ZoneId.systemDefault(), Clock.systemUTC())));
     }
 
     /** Without a password hash, the page has no login. */
-    static PageLogin createLogin(WebSettings settings) {
+    static PageLogin createLogin(WebSettings settings, Optional<FeatureTarget> feature) {
         return settings.passwordHash()
-                .<PageLogin>map(hash -> new PasswordLogin(hash, Clock.systemDefaultZone(), new SecureRandom()))
+                .<PageLogin>map(hash -> new PasswordLogin(hash, Clock.systemDefaultZone(), new SecureRandom(),
+                        nameSessionCookie(feature)))
                 .orElseGet(NoPasswordLogin::new);
+    }
+
+    /** The boards of a normal factory and of the feature factories on one host keep separate logins. */
+    private static String nameSessionCookie(Optional<FeatureTarget> feature) {
+        return SESSION_COOKIE_NAME + feature.map(target -> "_feature_" + target.issueNumber()).orElse("");
     }
 
     /** A web server that cannot start stops the worker before its first poll. */

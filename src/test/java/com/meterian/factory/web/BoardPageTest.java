@@ -8,6 +8,7 @@ import com.meterian.factory.board.BoardSnapshot;
 import com.meterian.factory.board.FactoryState;
 import com.meterian.factory.board.IssueCard;
 import com.meterian.factory.configuration.IsolationMode;
+import com.meterian.factory.state.FeatureTarget;
 import com.meterian.factory.state.IssueRecord;
 import com.meterian.factory.state.LivePlace;
 import com.meterian.factory.state.LiveSession;
@@ -105,9 +106,9 @@ class BoardPageTest {
                 Map.of(), true);
     }
 
-    private static PageModel modelWithWarning(List<IssueCard> cards, String definitionWarning) {
+    private static PageModel modelWithWarning(List<IssueCard> cards, String warning) {
         return model(cards, Optional.of(NOW.minusSeconds(30)), List.of(), Optional.empty(), Map.of(), Map.of(),
-                Set.of(), Map.of(), true, Optional.of(definitionWarning));
+                Set.of(), Map.of(), true, Optional.of(warning));
     }
 
     private static PageModel modelWithEnterPlaces(List<IssueCard> cards, Map<Integer, LivePlace> enterPlaces) {
@@ -131,7 +132,7 @@ class BoardPageTest {
     private static PageModel model(List<IssueCard> cards, Optional<Instant> lastCheckAt,
             List<UsageWindow> usageWindows, Optional<Instant> phasesResumeAt, Map<Integer, ContextUsage> contexts,
             Map<Integer, Set<String>> rememberedLabels, Set<Integer> continueRequested,
-            Map<Integer, LivePlace> enterPlaces, boolean viewerOnThisMachine, Optional<String> definitionWarning) {
+            Map<Integer, LivePlace> enterPlaces, boolean viewerOnThisMachine, Optional<String> warning) {
         BoardSnapshot snapshot = new BoardSnapshot(NOW.minus(Duration.ofHours(2)), lastCheckAt, cards, 7);
         Map<Integer, Map<String, Integer>> limits = cards.stream()
                 .collect(Collectors.toMap(IssueCard::issueNumber, card -> LIMITS, (first, second) -> first));
@@ -141,7 +142,8 @@ class BoardPageTest {
                 .map(IssueCard::issueNumber).collect(Collectors.toSet());
         return new PageModel(snapshot, NOW, 2, 2, limits, reviewNames, inBlockTarget, IsolationMode.SAME_USER, POLL_INTERVAL,
                 usageWindows, phasesResumeAt, Optional.empty(), contexts, continueRequested, rememberedLabels, enterPlaces,
-                "MeterianHQ/target", viewerOnThisMachine, true, definitionWarning, FactoryState.RUNNING, DEFAULT_COLUMNS);
+                "MeterianHQ/target", viewerOnThisMachine, true, warning, FactoryState.RUNNING, false,
+                DEFAULT_COLUMNS, Optional.empty());
     }
 
     private static PageModel withBudget(PageModel model, BudgetStatus budget) {
@@ -149,7 +151,8 @@ class BoardPageTest {
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), Optional.of(budget), model.contexts(),
                 model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), model.liveModeAvailable(), model.definitionWarning(), model.factoryState(), model.columns());
+                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(), model.factoryState(),
+                model.collectionPaused(), model.columns(), model.feature());
     }
 
     @Test
@@ -168,7 +171,8 @@ class BoardPageTest {
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(), model.usageWindows(),
                 model.phasesResumeAt(), model.budget(), model.contexts(), model.continueRequested(), model.rememberedLabels(),
                 model.enterPlaces(), model.repositoryFullName(), model.viewerOnThisMachine(), model.liveModeAvailable(),
-                model.definitionWarning(), model.factoryState(), columns);
+                model.warning(), model.factoryState(),
+                model.collectionPaused(), columns, model.feature());
     }
 
     private static PageModel withReviewNames(PageModel model, List<String> reviewNames) {
@@ -178,7 +182,8 @@ class BoardPageTest {
                 model.limits(), namesByIssue, model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(), model.continueRequested(),
                 model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), model.liveModeAvailable(), model.definitionWarning(), model.factoryState(), model.columns());
+                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(), model.factoryState(),
+                model.collectionPaused(), model.columns(), model.feature());
     }
 
     private static PageModel withFactoryState(PageModel model, FactoryState factoryState) {
@@ -186,7 +191,16 @@ class BoardPageTest {
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(), model.usageWindows(),
                 model.phasesResumeAt(), model.budget(), model.contexts(), model.continueRequested(), model.rememberedLabels(),
                 model.enterPlaces(), model.repositoryFullName(), model.viewerOnThisMachine(), model.liveModeAvailable(),
-                model.definitionWarning(), factoryState, model.columns());
+                model.warning(), factoryState, model.collectionPaused(), model.columns(), model.feature());
+    }
+
+    private static PageModel withPausedCollection(PageModel model) {
+        return new PageModel(model.board(), model.renderedAt(), model.issuesInWork(), model.parallelLimit(),
+                model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
+                model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(),
+                model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
+                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(),
+                model.factoryState(), true, model.columns(), model.feature());
     }
 
     private static final List<String> REVIEW_NAMES = List.of("correctness", "security", "architecture", "quality");
@@ -232,6 +246,46 @@ class BoardPageTest {
     @Test
     void showsNoDefinitionWarningWithoutAWarning() {
         assertThat(page.renderBoard(model(List.of()))).doesNotContain("class=\"warning\"");
+    }
+
+    private static PageModel withFeature(PageModel model, FeatureTarget feature) {
+        return new PageModel(model.board(), model.renderedAt(), model.issuesInWork(), model.parallelLimit(),
+                model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
+                model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(),
+                model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
+                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(), model.factoryState(),
+                model.collectionPaused(), model.columns(), Optional.of(feature));
+    }
+
+    @Test
+    void showsTheFeature() {
+        PageModel model = withFeature(model(List.of()), new FeatureTarget(170, "feature/isolation"));
+
+        String html = page.renderBoard(model);
+
+        assertThat(html).contains("<span class=\"feature\">Feature #170, branch feature/isolation</span>");
+    }
+
+    @Test
+    void theTitleOfTheTabHasTheNumberOfTheFeature() {
+        PageModel model = withFeature(model(List.of()), new FeatureTarget(170, "feature/isolation"));
+
+        assertThat(page.renderPage(model)).contains("<title>Factory, feature #170</title>");
+        assertThat(page.renderPage(model(List.of()))).contains("<title>Factory</title>");
+    }
+
+    @Test
+    void escapesTheBranchOfTheFeature() {
+        PageModel model = withFeature(model(List.of()), new FeatureTarget(170, "feature/<bad>"));
+
+        String html = page.renderBoard(model);
+
+        assertThat(html).contains("branch " + Html.escape("feature/<bad>") + "</span>").doesNotContain("<bad>");
+    }
+
+    @Test
+    void showsNoFeatureInANormalFactory() {
+        assertThat(page.renderBoard(model(List.of()))).doesNotContain("class=\"feature\"");
     }
 
     @Test
@@ -333,7 +387,8 @@ class BoardPageTest {
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(),
                 model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), false, model.definitionWarning(), model.factoryState(), model.columns());
+                model.viewerOnThisMachine(), false, model.warning(), model.factoryState(),
+                model.collectionPaused(), model.columns(), model.feature());
     }
 
     @Test
@@ -671,7 +726,7 @@ class BoardPageTest {
                         + "<span class=\"factory-state-value\">Running</span>"
                         + "<form method=\"post\" action=\"/factory/stop\" data-key=\"factory-stop\">"
                         + "<button>Stop</button></form></div>"
-                        + "</header>");
+                        + "</div></header>");
         assertThat(html).doesNotContain("/factory/start").doesNotContain("The factory is");
     }
 
@@ -699,6 +754,41 @@ class BoardPageTest {
                         + "<button>Start</button></form>")
                 .contains("<p class=\"notice\">The factory is stopped. No issue starts or continues. "
                         + "New issues stay free for other factories.</p>");
+    }
+
+    private static final String PAUSED_NOTICE = "The collection of new issues is paused.";
+
+    @Test
+    void theCollectionShowsItsStateAndAPauseButtonBeforeTheFactoryState() {
+        String html = page.renderBoard(model(List.of()));
+
+        assertThat(html).contains("<div class=\"collection collection-on\">"
+                + "<span class=\"collection-value\">New issues: On</span>"
+                + "<form method=\"post\" action=\"/collection/pause\" data-key=\"collection-pause\">"
+                + "<button>Pause</button></form></div><div class=\"factory-state");
+        assertThat(html).doesNotContain("/collection/resume").doesNotContain(PAUSED_NOTICE);
+    }
+
+    @Test
+    void aPausedCollectionHasAResumeButtonAndANotice() {
+        String html = page.renderBoard(withPausedCollection(model(List.of())));
+
+        assertThat(html).contains("<div class=\"collection collection-off\">"
+                        + "<span class=\"collection-value\">New issues: Off</span>"
+                        + "<form method=\"post\" action=\"/collection/resume\" data-key=\"collection-resume\">"
+                        + "<button>Resume</button></form></div>")
+                .contains("<p class=\"notice\">" + PAUSED_NOTICE + " The cards on the board continue.</p>")
+                .contains("<span class=\"factory-state-value\">Running</span>");
+        assertThat(html).doesNotContain("/collection/pause");
+    }
+
+    @Test
+    void aPausedCollectionOfAStoppedFactoryDoesNotTellThatTheCardsContinue() {
+        for (FactoryState state : List.of(FactoryState.STOPPING, FactoryState.STOPPED)) {
+            String html = page.renderBoard(withPausedCollection(withFactoryState(model(List.of()), state)));
+
+            assertThat(html).contains("<p class=\"notice\">" + PAUSED_NOTICE + "</p>");
+        }
     }
 
     @Test
@@ -874,5 +964,18 @@ class BoardPageTest {
         assertThat(html).contains("<link rel=\"stylesheet\" href=\"/page.css\">");
         assertThat(html).contains("<script src=\"/page.js\" defer></script>");
         assertThat(html).doesNotContain("style=").doesNotContain("<style");
+    }
+
+    @Test
+    void theBoardHasTheConsoleButtonAndAnEmptyPanel() {
+        String html = page.renderBoard(model(List.of()));
+
+        assertThat(html).contains("<div class=\"controls\"><button type=\"button\" id=\"console-button\" "
+                        + "class=\"console-button\" "
+                        + "aria-expanded=\"false\" aria-controls=\"console\">Console</button>"
+                        + "<div class=\"collection collection-on")
+                .contains("<div class=\"workspace\"><main class=\"columns\">")
+                .contains("<div id=\"console-content\" class=\"console-content\"></div></aside></div>")
+                .contains("data-keep");
     }
 }

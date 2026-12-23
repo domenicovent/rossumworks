@@ -5,17 +5,27 @@ The buttons of the board add the same labels. See [Web page](web-page.md).
 
 ## Give an issue to the factory
 
-Add the label `factory` to the issue. At its next poll, the worker assigns the issue to the GitHub account of
-its token, and writes the status comment on the issue. Then the issue follows the
+1. Assign the issue to the GitHub account of the token of the worker.
+2. Add the label `factory` to the issue.
+
+At its next poll, the worker writes the status comment on the issue. Then the issue follows the
 [workflow](../README.md).
 
-The factory needs no GitHub Project. The issue must have no assignee, or the assignee must be the account of
-the token. An issue that is assigned to another person gets no work. See
+The worker does not touch a new issue without an assignee. It writes one line about the issue in its output. To let
+the factory also take these issues, set `only-assigned-issues: false`. See [Configuration](configuration.md).
+
+While the [collection is paused](web-page.md#pause-the-collection-of-new-issues), the worker takes no new issue and
+writes nothing about it.
+
+While a feature issue is open, only its [feature factory](feature-factory.md) takes its direct sub-issues.
+
+The factory needs no GitHub Project. An issue that is assigned to another person gets no work. See
 [More than one factory](multiple-factories.md).
 
 ## The labels
 
-The worker creates its labels in your repository at its first poll.
+The worker creates its labels in your repository at its first poll. A feature factory creates the label
+`factory:feature` at its start.
 
 | Label | What it tells the factory |
 |---|---|
@@ -24,6 +34,7 @@ The worker creates its labels in your repository at its first poll.
 | `factory:block` | Stop the running action at once, and move the issue to the [block state](glossary.md). |
 | `factory:enter` | Open the live mode on this issue. See [Live mode](live-mode.md). |
 | `factory:start-again` | Discard the earlier work of a blocked issue, and start the issue again from the beginning. |
+| `factory:feature` | This issue is a feature issue. No factory takes it. Its direct sub-issues are for a [feature factory](feature-factory.md). |
 | `human` | Do not touch this issue. See "The label `human`" below. |
 | `factory:is:<column>` | Only for display: the column of the issue on the board, for example `factory:is:in-review`. |
 
@@ -47,7 +58,8 @@ There are two ways to continue a blocked issue:
 - **Start again discards the work.** The worker resets the status comment, removes the worktree, resets the
   branch, and starts a new agent. The issue uses the current version of `.factory`. An open pull request stays
   open and gets the new commit. If GitHub merged the pull request, the issue moves to Done, so the change does
-  not run again.
+  not run again. For an issue that started for another target branch, delete its branch first. See
+  [A started issue with a new target branch](feature-factory.md#a-started-issue-with-a-new-target-branch).
 
 ## Who can add a label
 
@@ -80,7 +92,7 @@ and the comments of the issue.
 
 | To do this | Do this in the GitHub app |
 |---|---|
-| Give an issue to the factory | Add the label `factory`. |
+| Give an issue to the factory | Assign the issue to the GitHub account of the token. Then add the label `factory`. |
 | Follow the issue | Read the status comment. It shows the state and the newest note. The label `factory:is:<column>` shows the column, for example `factory:is:waits-for-you`. |
 | Approve the merge | When the issue has the label `factory:is:waits-for-you`, read the pull request. Then add the label `factory:approve`. |
 | Accept a new text of the issue | When you change the text, the issue waits for you. Add the label `factory:approve`. |
@@ -119,7 +131,7 @@ The comments of the worker mention nobody.
 
 - When the token belongs to you, GitHub sends you no notification for these comments.
 - With a separate GitHub account for the worker, you get a notification only for the issues that you watch.
-  Assign the issues to the account of the worker, or to nobody.
+  Assign the issues to the account of the worker.
 
 ## The language of the agents
 

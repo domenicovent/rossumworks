@@ -67,6 +67,25 @@ class BoardStateTest {
     }
 
     @Test
+    void aForgottenIssueHasNoCard() {
+        board.recordIssue(issue(1, "Forgotten"), record(1, "prepare"));
+        board.recordIssue(issue(2, "Other"), record(2, "prepare"));
+
+        board.forgetIssue(1);
+
+        assertThat(board.snapshot().cards()).extracting(IssueCard::issueNumber).containsExactly(2);
+    }
+
+    @Test
+    void aForgottenIssueWithoutACardDoesNotUpdateThePages() {
+        long knownVersion = board.snapshot().version();
+
+        board.forgetIssue(1);
+
+        assertThat(board.snapshot().version()).isEqualTo(knownVersion);
+    }
+
+    @Test
     void anIssueThatLeavesTheListGoesAwayUnlessItIsDone() {
         board.recordIssue(issue(1, "Open"), record(1, "implement"));
         board.recordIssue(issue(2, "Finished"), record(2, "done"));
@@ -142,6 +161,20 @@ class BoardStateTest {
         board.recordPoll(List.of(issue(7, "Title")));
 
         assertThat(board.snapshot().cards().get(0).labels()).doesNotContain("factory:approve");
+    }
+
+    @Test
+    void aRemovedLabelGoesAwayAtOnceAndDoesNotComeBack() {
+        board.recordIssue(issue(7, "Title"), record(7, "blocked"));
+        board.recordLabelAdded(7, "factory:enter");
+        long before = board.snapshot().version();
+
+        board.recordLabelRemoved(7, "factory:enter");
+
+        assertThat(board.snapshot().cards().get(0).labels()).containsExactly("factory");
+        assertThat(board.snapshot().version()).isGreaterThan(before);
+        board.recordPoll(List.of(issue(7, "Title")));
+        assertThat(board.snapshot().cards().get(0).labels()).containsExactly("factory");
     }
 
     @Test
