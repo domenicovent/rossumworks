@@ -80,12 +80,12 @@ class ConfigurationReportTest {
         List<String> lines = ConfigurationReport.describe(configuration,
                 Set.of("work-directory", "gatekeeper-directory", "live-directory", "web"));
 
-        String workDirectory = "/home/user/.rossumworks/octocat-hello-world-feature-170";
+        Path workDirectory = Path.of("/home/user/.rossumworks/octocat-hello-world-feature-170").toAbsolutePath();
         assertThat(lines).contains("  feature: #170 (--feature)",
                 "  feature-branch: feature/isolation (--feature-branch)",
                 "  work-directory: " + workDirectory + " (--feature)",
-                "  gatekeeper-directory: " + workDirectory + "/gatekeeper.git (--feature)",
-                "  live-directory: " + workDirectory + "/live (--feature)",
+                "  gatekeeper-directory: " + workDirectory.resolve("gatekeeper.git") + " (--feature)",
+                "  live-directory: " + workDirectory.resolve("live") + " (--feature)",
                 "  web: 127.0.0.1, a free port, no password (--feature)");
     }
 

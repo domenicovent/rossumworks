@@ -29,7 +29,7 @@ class FactoryConfigurationTest {
 
         FactoryConfiguration forFeature = configuration.forFeature(FEATURE);
 
-        Path workDirectory = Path.of("/home/user/.rossumworks/octocat-hello-world-feature-170");
+        Path workDirectory = Path.of("/home/user/.rossumworks/octocat-hello-world-feature-170").toAbsolutePath();
         assertThat(forFeature.feature()).contains(FEATURE);
         assertThat(forFeature.workDirectory()).isEqualTo(workDirectory);
         assertThat(forFeature.gatekeeperDirectory()).isEqualTo(workDirectory.resolve("gatekeeper.git"));
