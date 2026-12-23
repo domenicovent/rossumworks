@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Finds the commands in the folders of the PATH. On Windows, a command name gets the extensions of PATHEXT, so
@@ -77,11 +78,17 @@ public final class CommandLookup {
         if (command.contains("/") || command.contains("\\")) {
             return isExecutableFile(Path.of(command));
         }
+        return locateInPath(command).isPresent();
+    }
+
+    /** The first program in the PATH folders for the command name, as the system finds it. */
+    public Optional<Path> locateInPath(String command) {
         List<String> fileNames = listFileNames(command);
         return folders.stream()
                 .map(Path::of)
                 .flatMap(folder -> fileNames.stream().map(folder::resolve))
-                .anyMatch(CommandLookup::isExecutableFile);
+                .filter(CommandLookup::isExecutableFile)
+                .findFirst();
     }
 
     /** A command that already ends with one of the extensions keeps its name. */

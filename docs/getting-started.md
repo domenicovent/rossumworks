@@ -25,9 +25,14 @@ list of the README:
 - The `claude` CLI, that is, `claude.exe`. The native installer and npm both install it.
 - `gh`, with a login. Or a GitHub token in `FACTORY_GITHUB_TOKEN`.
 
-At start, the worker checks that `claude`, `git`, and `sh` are on the `PATH`. It finds a program with an
-extension of `PATHEXT`, so the name `claude` finds `claude.exe`. The worker does not use `kill`, `tmux`, `jq`,
-`setsid`, or `perl` on Windows.
+At start, the worker checks that `claude` and `git` are on the `PATH`. It finds a program with an extension of
+`PATHEXT`, so the name `claude` finds `claude.exe`. The worker does not use `kill`, `tmux`, `jq`, `setsid`, or
+`perl` on Windows.
+
+The worker also finds the `sh` of the build command. A `sh` on the `PATH` comes first. Else, the worker uses
+`bin\sh.exe` of the Git for Windows that has the `git` of the `PATH`. Thus PowerShell and cmd need only the
+folder `cmd` of Git for Windows on the `PATH`, as its installer sets it. When the worker finds no `sh`, it
+does not start, and it tells you to install Git for Windows.
 
 On Windows, the subscription has no live mode. The board shows no buttons Terminal and Browser. An issue that needs a live
 conversation waits in "Waits for you", as with an API key.
@@ -121,7 +126,7 @@ from the source. See [Contributing](../CONTRIBUTING.md).
 `create` does these steps in this order:
 
 1. It checks that `claude`, `git`, `kill`, `tmux`, and `jq` are on the `PATH`. It also checks `setsid` on Linux,
-   and `perl` on macOS. On Windows, it checks only `claude`, `git`, and `sh`.
+   and `perl` on macOS. On Windows, it checks only `claude` and `git`, and it finds the `sh` of Git for Windows.
 2. It asks for the name of your GitHub repository and for the work folder. The **work folder** is the folder of the worker. The
    default is `~/.rossumworks/<owner>-<name>`.
 3. It asks for the address of the board, the terminal command of the live mode, and the provider. Then it

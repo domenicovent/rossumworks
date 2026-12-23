@@ -75,7 +75,7 @@ You can change the workflow. See [Factory definition](docs/factory-definition.md
 - On Linux and macOS: `claude`, `git`, `kill`, `tmux`, `jq`, and `curl` on the `PATH`. Linux also needs
   `setsid`. macOS also needs `perl`, and macOS includes it. On macOS, Homebrew installs a missing command, for
   example `brew install tmux`.
-- On Windows: `claude`, `git`, and the `sh` of Git for Windows on the `PATH`.
+- On Windows: Git for Windows, and `claude` and `git` on the `PATH`. The worker finds the `sh` of Git for Windows.
 - A provider: a `claude` login with your Claude subscription, or an Anthropic API key. See
   [Providers](docs/providers.md).
 - A `gh` login, or a GitHub token in `FACTORY_GITHUB_TOKEN`.

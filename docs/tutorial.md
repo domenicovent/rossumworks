@@ -29,7 +29,7 @@ You need:
   [Providers](providers.md). The default is your Claude subscription, with a `claude` login.
 - The `gh` CLI. Run `gh auth login` to log in.
 - `git`, `kill`, `tmux`, `jq`, and `curl` on the `PATH`. Linux also needs `setsid`. macOS also needs `perl`, and
-  macOS includes it. On Windows, the worker needs only `git` and the `sh` of Git for Windows from this list. See
+  macOS includes it. On Windows, the worker needs only `git` from this list, and Git for Windows. See
   [Getting started](getting-started.md), section "On Windows".
 
 For the subscription, do not set `ANTHROPIC_API_KEY`. For an API key, set `ANTHROPIC_API_KEY` to the key.

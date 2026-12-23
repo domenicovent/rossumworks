@@ -271,7 +271,7 @@ public final class Main {
             Optional<Path> definitionFolder = options.verifyDefinitionFolder();
             RetrySettings retries = readRetrySettings();
             StartChecks.verifyCredential(environment, configuration.claude().provider());
-            verifyCommands(configuration, CommandLookup.createFromEnvironment(environment));
+            verifyCommands(configuration, environment);
             Gatekeeper.ensure(configuration.gatekeeperDirectory().toAbsolutePath(), configuration.repository().sshUrl());
             String token = StartChecks.readToken(environment, ghToken);
             cloneRepositoryIfMissing(configuration, git);
@@ -358,9 +358,11 @@ public final class Main {
         }
     }
 
-    private static void verifyCommands(FactoryConfiguration configuration, CommandLookup lookup)
+    private static void verifyCommands(FactoryConfiguration configuration, Map<String, String> environment)
             throws StartupException {
+        CommandLookup lookup = CommandLookup.createFromEnvironment(environment);
         StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(configuration.claude().command()), lookup);
+        StartChecks.verifyBuildShell(environment);
     }
 
     static HttpClient createHttpClient() {
@@ -385,7 +387,7 @@ public final class Main {
         DefinitionSource definitions = createDefinitionSource(git, configuration, definition.folder());
         definitions.refresh();
         DefinitionReport.describe(definition, definitions).forEach(errors::println);
-        BuildRunner buildRunner = new BuildRunner();
+        BuildRunner buildRunner = new BuildRunner(StartChecks.verifyBuildShell(System.getenv()));
         LiveSessions liveSessions = createLiveSessions(configuration, provider, liveFiles);
         IssueWorkflow workflow = createWorkflow(configuration, gitHub, git, agentRunner, buildRunner,
                 workerLogin, liveSessions, shared, definitions, retries);

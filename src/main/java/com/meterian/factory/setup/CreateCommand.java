@@ -87,6 +87,7 @@ public final class CreateCommand {
     private int create(CreateOptions options) throws SetupException, StartupException {
         CommandLookup commandLookup = CommandLookup.createFromEnvironment(environment);
         StartChecks.verifyCommandsOnPath(StartChecks.listRequiredCommands(CLAUDE_PROGRAM), commandLookup);
+        StartChecks.verifyBuildShell(environment);
         String token = StartChecks.readToken(environment, ghToken);
         SetupQuestions questions = new SetupQuestions(console, environment, commandLookup::isExecutable, home);
         RepositoryName repository = questions.askRepository(options, OriginRemote.readRepository(currentFolder));
