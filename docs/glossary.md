@@ -13,9 +13,12 @@ When a new document needs a new term, add the term to this page first.
 | block state | The state where a blocked issue goes. In the default workflow, it is `blocked`. The error messages call it the block target. |
 | board | The web page of the worker. It shows each issue as a card. See [Web page](web-page.md). |
 | build command | The command that compiles and tests each change, in `build.command` of the definition. The exit code 0 means that the build passed. See [Factory definition](factory-definition.md). |
+| canary jar | The jar of the newest `main` that passes "Build and test". It is in the GitHub pre-release `canary`. It is not a release. See [Contributing](../CONTRIBUTING.md#the-canary-jar). |
 | card | One issue on the board. |
 | check run | A result of GitHub on a commit, for example a job of GitHub Actions. The merge gate reads the check runs that `merge.required-checks` names. It is not the tile "Last GitHub check" of the board, which gives the time of the last poll. See [Factory definition](factory-definition.md). |
 | coding agent | An AI program that writes code, for example Claude Code or Codex. Only [How this factory compares to others](comparison.md) uses it. |
+| collection | The step where the worker takes a new issue: it assigns the issue to its account, writes the status comment, and shows the card in Queued. You can pause it on the board. See [Web page](web-page.md#pause-the-collection-of-new-issues). |
+| console | The panel on the right of the board that shows the newest log events. It is closed until you click **Console**. See [Web page](web-page.md#the-console). |
 | daily budget | With an API key, the maximum cost of one day, in `limits.daily-budget-usd`. See [Providers](providers.md). |
 | default mode | The mode of `run --defaults`. The worker uses the default values and reads no `worker.yaml`. Without `.factory` on the default branch, it uses the built-in definition. See [Configuration](configuration.md#the-default-mode). |
 | definition | The folder `.factory` of your repository, or the definition folder. It holds the workflow, the prompts, the build command, the target branch, and the allowed tools. See [Factory definition](factory-definition.md). |
@@ -26,6 +29,9 @@ When a new document needs a new term, add the term to this page first.
 | enter state | The state where an issue goes when you open the live mode. In the default workflow, it is `live`. The error messages call it the enter target. |
 | event | The result of an action, for example `passed` or `failed`. The workflow uses the event to select the next state. |
 | factory | All the parts together: the worker, the board, the gatekeeper, the definition, and the `claude` sessions. |
+| feature branch | The long-lived branch that receives the changes of one feature. See [A factory for one feature](feature-factory.md). |
+| feature factory | A factory that works only on the sub-issues of one feature issue. See [A factory for one feature](feature-factory.md). |
+| feature issue | The GitHub issue that is the parent of the sub-issues of one feature. It has the label `factory:feature`. |
 | gate | A check that each change must pass before the merge: the build command, the reviews, the risk check, and the merge gate. See [FAQ](faq.md). |
 | gatekeeper | A local git repository. Each push of the worker goes through it, and it forwards the push to GitHub only when the push is safe. See [More than one factory](multiple-factories.md). |
 | hidden entry | A file or a folder whose name starts with a dot, for example `.git`. The worker skips the hidden entries of the definition folder. |
@@ -36,6 +42,9 @@ When a new document needs a new term, add the term to this page first.
 | log event | One line of the file `events.jsonl`. See [Events](events.md). |
 | merge gate | The action `merge-gate`. It merges the change, or waits for your approval. See [Factory definition](factory-definition.md). |
 | native program | The program of the factory for one platform, for example `rossumworks-$VERSION-linux-x64`. GraalVM compiles it from the jar, so it needs no JDK. See [Getting started](getting-started.md). |
+| new issue | An issue with the label `factory` on which this factory has no record. |
+| normal factory | A factory without the option `--feature`. |
+| normal target branch | The branch in `merge.target-branch` of the definition, for example `main`. |
 | note | A short text that the worker writes in the status comment. The card shows the newest note. |
 | paused entry | An entry into a state whose action started, and that a question of the agent or an Enter stops for a live conversation. The return with `continue` continues it, so the limit of the state does not count it again. See [Factory definition](factory-definition.md), section 8. |
 | previous | The last state with an action that does not wait for you. See [Factory definition](factory-definition.md). |
@@ -55,7 +64,7 @@ When a new document needs a new term, add the term to this page first.
 | state | One step of the workflow. An issue is always in one state. |
 | status comment | The comment that the worker writes on each issue. It holds the state of the issue in the workflow. |
 | takeover | The moment when the factory of a new assignee starts its work on an issue. See [More than one factory](multiple-factories.md). |
-| target branch | The branch that the pull requests of the factory merge into: `merge.target-branch` in `.factory/factory.yaml`. |
+| target branch | The branch that the pull requests of the factory merge into: `merge.target-branch` in `.factory/factory.yaml`. In a feature factory, it is the feature branch. |
 | task | One unit of work that a tool gets, for example an issue, a ticket, a prompt, or a specification. Only [How this factory compares to others](comparison.md) uses it. |
 | text-change state | The state where an issue goes when its text changed. In the default workflow, it is `text-changed`. |
 | type of tool | One of four architectures of the tools that give work to AI coding agents: workflow-driven, swarm-driven, backlog-driven, or specification-driven. Only [How this factory compares to others](comparison.md) uses it. |

@@ -4,22 +4,37 @@ More than one person can run a factory on the same repository at the same time. 
 factories share the issues, and how you give an issue to another person.
 
 Each person runs a worker with a GitHub token of their own account. The assignee of an issue decides which
-factory works on it: each factory assigns an issue to the account of its token. A change of the assignee counts,
-also when another account makes it.
+factory works on it: each factory works only on the issues of the GitHub account of its token. A change of the
+assignee counts, also when another account makes it.
+
+One person can also run several factories with one account. See "Several factories of one person" below.
 
 In this page, the **earlier factory** is the factory that loses an issue, and the **new factory** is the factory
 of the new assignee.
 
+## Several factories of one person
+
+You can run one [normal factory](glossary.md) and several feature factories with the same GitHub account at the same
+time. Here the assignee does not select the factory: the parent of the issue selects it. Each feature factory takes
+only the direct sub-issues of its feature issue. The normal factory does not take them. See
+[A factory for one feature](feature-factory.md).
+
 ## How a factory takes an issue
 
-- A factory takes an issue that has the label `factory` and no assignee.
-- The factory assigns the issue to the account of its token. Then it reads the issue again.
-- A stopped factory does not take a new issue. It does not assign the issue, and it writes nothing on it. An
-  issue with a status comment of this factory is not new, so the factory assigns the issue to the account of
-  its token again.
+- A factory takes an issue that has the label `factory` and that is assigned to the GitHub account of its token.
+- A factory does not touch a new issue without an assignee. An issue is new when it has no status comment of this
+  factory.
+- With `only-assigned-issues: false`, a factory also takes a new issue without an assignee. It assigns the issue to
+  the GitHub account of its token. Then it reads the issue again. See [Configuration](configuration.md).
+- An issue with a status comment of this factory is not new. When this issue loses its assignee, the factory assigns
+  it to the GitHub account of its token again. To stop the work, add the label `factory:block`.
+- A stopped factory never takes a new issue without an assignee. It does not assign the issue, and it writes nothing
+  on it.
+- While the [collection is paused](web-page.md#pause-the-collection-of-new-issues), a factory takes no new issue, also
+  when a person assigns the issue to the account of its token.
 - When the issue has more than one assignee, the earliest "assigned" event among the current assignees wins.
   When one of these assignees has no "assigned" event, the factory does not take the issue. In the two cases, a
-  factory that loses removes the account of its token from the assignees.
+  factory that loses removes the GitHub account of its token from the assignees.
 - An issue of another account gets no work and no comment. It gets no card on the board of this factory.
 
 ## How a factory stops when another person takes the issue
@@ -99,15 +114,21 @@ Do not change the assignee in two separate edits:
 - If you add the new assignee first, the issue has two assignees for a short time. The old assignee has the
   earlier "assigned" event, so its factory keeps the issue. The factory of the new assignee removes its own assignee.
   Then you remove the old assignee, and the issue has no assignee.
-- If you remove the old assignee first, the issue has no assignee. Any factory can then take the issue.
+- If you remove the old assignee first, the issue has no assignee. The earlier factory can then assign the issue to
+  its account again. A factory with `only-assigned-issues: false` can also take the issue.
 
-An issue without an assignee goes to the first factory that polls. Assign the issue again in one edit.
+Always assign the issue in one edit.
 
 ## Upgrade
 
+From the version 0.8.0, a factory does not take a new issue without an assignee. The issues that the factory started
+continue. After the upgrade, assign the waiting issues, or set `only-assigned-issues: false`.
+
 An older factory ignores the assignees. Thus upgrade all the factories of a repository at the same time.
 
-Before the upgrade, look at the issues with the label `factory`. Remove their human assignees, or assign them to
-the account of the token.
+Before you start a [feature factory](feature-factory.md#upgrade-first), upgrade all the factories of the repository.
+An older factory takes the sub-issues of the feature, and it cannot read the status comments of a feature factory.
+
+Before the upgrade, look at the issues with the label `factory`. Assign them to the GitHub account of the token.
 
 The labels are always orders. See "Who can add a label" in [Issues and labels](issues-and-labels.md).

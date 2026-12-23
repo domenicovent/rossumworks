@@ -7,6 +7,7 @@ import static com.meterian.factory.testing.DefinitionCommits.mainFileWithRequire
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.meterian.factory.board.BoardState;
+import com.meterian.factory.board.CollectionSwitch;
 import com.meterian.factory.board.FactorySwitch;
 import com.meterian.factory.build.BuildRunner;
 import com.meterian.factory.configuration.ClaudeSettings;
@@ -74,10 +75,14 @@ class GitHubRequestBudgetTest {
     private static final Instant RESET = Instant.parse("2026-11-01T10:20:00Z");
     private static final String RATE_LIMIT_LINE =
             "The GitHub rate limit is reached. The factory waits until 2026-11-01T10:20:00Z.";
+    private static final String NO_ASSIGNEE_LINE = "The issue #7 has the label factory but no assignee."
+            + " Assign it to factory-bot to start the work.";
     private static final int MEASURED_POLLS = 5;
     private static final String ISSUE_LIST_REQUEST = "GET /repos/{o}/{r}/issues";
     private static final String NOT_MODIFIED = " (304)";
-    /** The issue list has the labels, so an issue in work without a request label needs no other read. */
+    /** The list of the label factory, and the list of the label factory:feature. */
+    private static final int ISSUE_LISTS_OF_A_POLL = 2;
+    /** The issue list has the labels, so an issue in work needs no other read. The list of the features gives a 304. */
     private static final int MAXIMUM_REQUESTS_OF_AN_IDLE_POLL = 1;
     /** The issue list and one read of the comments. The worker reads no events of the issue. */
     private static final int MAXIMUM_REQUESTS_OF_A_POLL_WITH_AN_ENTER_LABEL = 2;
@@ -162,12 +167,16 @@ class GitHubRequestBudgetTest {
     }
 
     private Worker createWorker(FakeAgentRunner agent, String mainFile) {
+        return createWorker(agent, mainFile, false);
+    }
+
+    private Worker createWorker(FakeAgentRunner agent, String mainFile, boolean onlyAssignedIssues) {
         BoardState board = new BoardState(clock);
         FactoryConfiguration configuration = new FactoryConfiguration(createRepositoryName(),
                 temporaryDirectory.resolve("work"), temporaryDirectory.resolve("gatekeeper.git"),
                 temporaryDirectory.resolve("live"), new WorkerLimits(1, Duration.ofSeconds(60), 0.90), Map.of(),
                 IsolationMode.SAME_USER, ClaudeSettings.createDefaults(), Optional.empty(),
-                FactoryConfiguration.DEFAULT_TERMINAL_COMMAND);
+                FactoryConfiguration.DEFAULT_TERMINAL_COMMAND, onlyAssignedIssues);
         BuildRunner buildRunner = new BuildRunner();
         PageRequests pageRequests = new PageRequests(Clock.systemUTC());
         commitDefinition(clone, mainFile);
@@ -183,8 +192,8 @@ class GitHubRequestBudgetTest {
         ExecutorService executor = Executors.newFixedThreadPool(1);
         PhaseStopper phaseStopper = new PhaseStopper(agent, buildRunner, layout, liveSessions);
         return new Worker(configuration, gitHub, workflow, versions, phaseStopper, pageRequests, WORKER_LOGIN,
-                executor, liveSessions, clock, board, new FactorySwitch(temporaryDirectory.resolve("work")), lostIssues,
-                CollectedEvents.discarded());
+                executor, liveSessions, clock, board, new FactorySwitch(temporaryDirectory.resolve("work")),
+                new CollectionSwitch(temporaryDirectory.resolve("work")), lostIssues, CollectedEvents.discarded());
     }
 
     private Optional<IssueRecord> readRecord() {
@@ -211,7 +220,7 @@ class GitHubRequestBudgetTest {
     }
 
     @Test
-    void anIssueInWorkWithoutARequestLabelCostsOnlyTheIssueList() throws InterruptedException {
+    void anIssueInWorkWithoutARequestLabelCostsOnlyTheIssueLists() throws InterruptedException {
         FakeAgentRunner agent = new FakeAgentRunner().thenChangeFile().thenWaitForStop().thatFails();
         worker = createWorker(agent);
         worker.pollOnce();
@@ -223,6 +232,7 @@ class GitHubRequestBudgetTest {
         assertThat(countsByPoll).allSatisfy(counts -> {
             assertThat(counts.keySet()).isSubsetOf(ISSUE_LIST_REQUEST, ISSUE_LIST_REQUEST + NOT_MODIFIED);
             assertThat(sumCounted(counts)).isLessThanOrEqualTo(MAXIMUM_REQUESTS_OF_AN_IDLE_POLL);
+            assertThat(sum(counts)).isEqualTo(ISSUE_LISTS_OF_A_POLL);
         });
     }
 
@@ -439,7 +449,7 @@ class GitHubRequestBudgetTest {
         workerLog.clear();
         worker.pollOnce();
         assertThat(pollLines()).as("the requests of the issue thread count in the next poll line")
-                .singleElement().asString().contains("GET /repos/{o}/{r}/pulls=1");
+                .singleElement().asString().contains(COMMENT_EDIT_REQUEST + "=");
         workerLog.clear();
 
         server.resetRequestCounts();
@@ -535,5 +545,69 @@ class GitHubRequestBudgetTest {
 
     private List<String> pollLines() {
         return workerLog.stream().filter(line -> line.startsWith("The poll sent")).toList();
+    }
+
+    private long countNoAssigneeLines() {
+        return workerLog.stream().filter(NO_ASSIGNEE_LINE::equals).count();
+    }
+
+    @Test
+    void anUnassignedIssueGetsOneLogLineAndCheapReads() {
+        worker = createWorker(new FakeAgentRunner(), mainFileFor(BUILD_COMMAND), true);
+        worker.pollOnce();
+
+        List<Map<String, Integer>> countsByPoll = measurePolls(MEASURED_POLLS);
+
+        assertThat(countNoAssigneeLines()).isEqualTo(1);
+        assertThat(countsByPoll).allSatisfy(counts ->
+                assertThat(counts).doesNotContainKey(COMMENTS_REQUEST));
+        assertThat(countAllAnswers(countsByPoll, COMMENTS_REQUEST)).isEqualTo(MEASURED_POLLS);
+    }
+
+    @Test
+    void anIssueThatComesBackGetsTheLogLineAgain() {
+        worker = createWorker(new FakeAgentRunner(), mainFileFor(BUILD_COMMAND), true);
+        worker.pollOnce();
+        fakeGitHub.assignBy(ISSUE, "alice");
+        worker.pollOnce();
+        fakeGitHub.unassign(ISSUE, "alice");
+
+        worker.pollOnce();
+
+        assertThat(countNoAssigneeLines()).isEqualTo(2);
+    }
+
+    @Test
+    void anIssueThatGetsTheLabelAgainGetsTheLogLineAgain() {
+        worker = createWorker(new FakeAgentRunner(), mainFileFor(BUILD_COMMAND), true);
+        worker.pollOnce();
+        fakeGitHub.removeLabel(ISSUE, "factory");
+        worker.pollOnce();
+        fakeGitHub.addLabel(ISSUE, "factory");
+
+        worker.pollOnce();
+
+        assertThat(countNoAssigneeLines()).isEqualTo(2);
+    }
+
+    @Test
+    void aStoppedFactoryWritesNoLineAboutTheAssignee() {
+        worker = createWorker(new FakeAgentRunner(), mainFileFor(BUILD_COMMAND), true);
+        new FactorySwitch(temporaryDirectory.resolve("work")).requestStop();
+        worker = createWorker(new FakeAgentRunner(), mainFileFor(BUILD_COMMAND), true);
+
+        worker.pollOnce();
+
+        assertThat(countNoAssigneeLines()).isZero();
+    }
+
+    @Test
+    void aPausedCollectionWritesNoLineAboutTheAssignee() {
+        new CollectionSwitch(temporaryDirectory.resolve("work")).pause();
+        worker = createWorker(new FakeAgentRunner(), mainFileFor(BUILD_COMMAND), true);
+
+        worker.pollOnce();
+
+        assertThat(countNoAssigneeLines()).isZero();
     }
 }

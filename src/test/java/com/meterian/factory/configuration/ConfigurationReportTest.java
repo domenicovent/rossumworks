@@ -3,6 +3,7 @@ package com.meterian.factory.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.meterian.factory.setup.DefaultConfiguration;
+import com.meterian.factory.state.FeatureTarget;
 import com.meterian.factory.web.login.PasswordHash;
 import java.nio.file.Path;
 import java.util.List;
@@ -48,7 +49,8 @@ class ConfigurationReportTest {
         FactoryConfiguration configuration = new FactoryConfiguration(REPOSITORY, DEFAULTS.workDirectory(),
                 DEFAULTS.gatekeeperDirectory(), DEFAULTS.liveDirectory(), DEFAULTS.limits(),
                 Map.of("JAVA_HOME", "/secret/path"), DEFAULTS.isolationMode(), DEFAULTS.claude(),
-                Optional.of(new WebSettings("127.0.0.1", 8090, Optional.of(hash))), DEFAULTS.terminalCommand());
+                Optional.of(new WebSettings("127.0.0.1", 8090, Optional.of(hash))), DEFAULTS.terminalCommand(),
+                DEFAULTS.onlyAssignedIssues());
 
         String text = String.join("\n", ConfigurationReport.describe(configuration, Set.of("web", "web.password-hash", "build", "build.environment")));
 
@@ -60,10 +62,50 @@ class ConfigurationReportTest {
 
     @Test
     void tellsWhenThereIsNoPage() {
-        FactoryConfiguration configuration = new FactoryConfiguration(REPOSITORY, DEFAULTS.workDirectory(),
-                DEFAULTS.gatekeeperDirectory(), DEFAULTS.liveDirectory(), DEFAULTS.limits(), Map.of(),
-                DEFAULTS.isolationMode(), DEFAULTS.claude(), Optional.empty(), DEFAULTS.terminalCommand());
+        assertThat(ConfigurationReport.describe(withoutWeb(DEFAULTS), Set.of())).contains("  web: no web page (default)");
+    }
+
+    @Test
+    void showsTheKeyOnlyAssignedIssues() {
+        assertThat(ConfigurationReport.describe(DEFAULTS, Set.of()))
+                .contains("  only-assigned-issues: true (default)");
+        assertThat(ConfigurationReport.describe(DEFAULTS, Set.of("only-assigned-issues")))
+                .contains("  only-assigned-issues: true (worker.yaml)");
+    }
+
+    @Test
+    void showsTheFeatureAndTheSourceOfTheChangedValues() {
+        FactoryConfiguration configuration = DEFAULTS.forFeature(new FeatureTarget(170, "feature/isolation"));
+
+        List<String> lines = ConfigurationReport.describe(configuration,
+                Set.of("work-directory", "gatekeeper-directory", "live-directory", "web"));
+
+        Path workDirectory = Path.of("/home/user/.rossumworks/octocat-hello-world-feature-170").toAbsolutePath();
+        assertThat(lines).contains("  feature: #170 (--feature)",
+                "  feature-branch: feature/isolation (--feature-branch)",
+                "  work-directory: " + workDirectory + " (--feature)",
+                "  gatekeeper-directory: " + workDirectory.resolve("gatekeeper.git") + " (--feature)",
+                "  live-directory: " + workDirectory.resolve("live") + " (--feature)",
+                "  web: 127.0.0.1, a free port, no password (--feature)");
+    }
+
+    @Test
+    void aFeatureDoesNotChangeAMissingWebPage() {
+        FactoryConfiguration configuration = withoutWeb(DEFAULTS)
+                .forFeature(new FeatureTarget(170, "feature/isolation"));
 
         assertThat(ConfigurationReport.describe(configuration, Set.of())).contains("  web: no web page (default)");
+    }
+
+    private static FactoryConfiguration withoutWeb(FactoryConfiguration configuration) {
+        return new FactoryConfiguration(configuration.repository(), configuration.workDirectory(),
+                configuration.gatekeeperDirectory(), configuration.liveDirectory(), configuration.limits(),
+                configuration.buildEnvironment(), configuration.isolationMode(), configuration.claude(),
+                Optional.empty(), configuration.terminalCommand(), configuration.onlyAssignedIssues());
+    }
+
+    @Test
+    void showsNoFeatureWithoutAFeature() {
+        assertThat(ConfigurationReport.describe(DEFAULTS, Set.of())).noneMatch(line -> line.contains("feature"));
     }
 }
