@@ -1,11 +1,15 @@
 package com.meterian.factory.agent;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
 /** The live sessions: the owner talks to the session of the agent in charge through Remote Control. */
 public interface LiveSessions {
+
+    /** The time for a live session to show its Remote Control link. */
+    Duration DEFAULT_OPEN_TIMEOUT = Duration.ofSeconds(90);
 
     /**
      * Opens the live session of the issue and returns its Remote Control link.

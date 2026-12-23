@@ -10,6 +10,7 @@ import com.meterian.factory.github.Issue;
 import com.meterian.factory.github.RequestLabels;
 import com.meterian.factory.state.IssueRecord;
 import com.meterian.factory.web.LabelWriter;
+import com.meterian.factory.web.LiveAccess;
 import com.meterian.factory.web.WebServer;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -42,7 +43,7 @@ final class BoardSelfCheck {
         shared.board().recordIssue(new Issue(1, CARD_TITLE, "", Set.of(RequestLabels.FACTORY)),
                 IssueRecord.queued(1, definition.workflow().start()));
         WebServer server = Main.createWebServer(configuration, shared, UnavailableLiveSessions.createForApiKey(),
-                false,
+                LiveAccess.NONE,
                 refuseLabels(), DefinitionLookup.builtInOnly(definition), Optional::empty, () -> 0, () -> 0, () -> { },
                 folder.resolve("claude-home")).orElseThrow();
         server.start();

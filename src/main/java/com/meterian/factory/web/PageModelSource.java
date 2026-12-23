@@ -41,7 +41,7 @@ public final class PageModelSource {
     private final ContextTracker contexts;
     private final LiveContextReader liveContexts;
     private final LiveSessions liveSessions;
-    private final boolean liveModeAvailable;
+    private final LiveAccess liveAccess;
     private final PageRequests pageRequests;
     private final WorkspaceLayout layout;
     private final FactoryConfiguration configuration;
@@ -54,7 +54,7 @@ public final class PageModelSource {
 
     public PageModelSource(BoardState board, FactorySwitch factorySwitch, CollectionSwitch collectionSwitch,
             UsageTracker usage, PhaseGuard guard, ContextTracker contexts,
-            LiveContextReader liveContexts, LiveSessions liveSessions, boolean liveModeAvailable,
+            LiveContextReader liveContexts, LiveSessions liveSessions, LiveAccess liveAccess,
             PageRequests pageRequests,
             WorkspaceLayout layout, FactoryConfiguration configuration, DefinitionLookup definitions,
             Supplier<Optional<String>> warning, IntSupplier usedSlots, IntSupplier runningWork,
@@ -67,7 +67,7 @@ public final class PageModelSource {
         this.contexts = contexts;
         this.liveContexts = liveContexts;
         this.liveSessions = liveSessions;
-        this.liveModeAvailable = liveModeAvailable;
+        this.liveAccess = liveAccess;
         this.pageRequests = pageRequests;
         this.layout = layout;
         this.configuration = configuration;
@@ -92,7 +92,7 @@ public final class PageModelSource {
                 configuration.isolationMode(), configuration.limits().pollInterval(), usage.windows(),
                 guard.resumesAt(), guard.findBudgetStatus(), readContexts(snapshot), readContinueRequests(snapshot),
                 readRememberedLabels(snapshot), readEnterPlaces(snapshot), configuration.repository().fullName(),
-                viewerOnThisMachine, liveModeAvailable, warning.get(),
+                viewerOnThisMachine, liveAccess, warning.get(),
                 FactoryState.find(factorySwitch.isStopRequested(), runningWork.getAsInt()),
                 collectionSwitch.isPaused(), readColumns(), configuration.feature());
     }

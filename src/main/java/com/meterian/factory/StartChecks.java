@@ -55,8 +55,8 @@ public final class StartChecks {
     }
 
     /**
-     * The commands that the factory finds on the PATH. Windows has no live mode, and BuildShell finds the sh of Git
-     * for Windows. On Linux and macOS, the program that starts a process group differs.
+     * The commands that the factory finds on the PATH. On Windows, the live mode uses ConPTY and not tmux, and
+     * BuildShell finds the sh of Git for Windows. On Linux and macOS, the program that starts a process group differs.
      */
     public static List<String> listRequiredCommands(String claudeCommand, OperatingSystem operatingSystem) {
         if (operatingSystem == OperatingSystem.WINDOWS) {

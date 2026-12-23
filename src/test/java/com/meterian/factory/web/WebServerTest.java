@@ -133,7 +133,7 @@ class WebServerTest {
                 ClaudeSettings.createDefaults(), Optional.empty(), FactoryConfiguration.DEFAULT_TERMINAL_COMMAND, false);
         UsageTracker usage = new UsageTracker(0.90, clock);
         return new PageModelSource(board, factorySwitch, collectionSwitch, usage, usage, new ContextTracker(),
-                new LiveContextReader(temporaryDirectory.resolve("claude-home")), liveSessions, true, pageRequests,
+                new LiveContextReader(temporaryDirectory.resolve("claude-home")), liveSessions, LiveAccess.REMOTE_CONTROL_AND_TERMINAL, pageRequests,
                 new WorkspaceLayout(workDirectory), configuration,
                 DefinitionLookup.builtInOnly(BuiltInDefinition.load()), Optional::empty, () -> 1, () -> 1, clock);
     }
@@ -870,15 +870,15 @@ class WebServerTest {
     }
 
     private PageActions createPageActionsWithoutTheLiveMode() {
-        return createPageActions(false);
+        return createPageActions(LiveAccess.NONE);
     }
 
     private PageActions createPageActions() {
-        return createPageActions(true);
+        return createPageActions(LiveAccess.REMOTE_CONTROL_AND_TERMINAL);
     }
 
-    private PageActions createPageActions(boolean liveModeAvailable) {
-        return new PageActions(createLabelWriter(), pageRequests, liveSessions, liveModeAvailable, board,
+    private PageActions createPageActions(LiveAccess liveAccess) {
+        return new PageActions(createLabelWriter(), pageRequests, liveSessions, liveAccess, board,
                 factorySwitch, collectionSwitch, earlyPollRequests::incrementAndGet,
                 DefinitionLookup.builtInOnly(BuiltInDefinition.load()));
     }

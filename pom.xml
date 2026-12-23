@@ -16,6 +16,10 @@
         <jackson.version>2.22.4</jackson.version>
         <junit.version>6.1.3</junit.version>
         <assertj.version>3.27.7</assertj.version>
+        <pty4j.version>0.14.0</pty4j.version>
+        <jediterm.version>3.76</jediterm.version>
+        <!-- The same version as the SLF4J API that pty4j brings. -->
+        <slf4j.version>2.0.19</slf4j.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <maven-shade-plugin.version>3.6.2</maven-shade-plugin.version>
@@ -61,6 +65,25 @@
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
+        <!-- The pseudo-terminal of the live mode on Windows: ConPTY. EPL-1.0. See ADR 0003. -->
+        <dependency>
+            <groupId>org.jetbrains.pty4j</groupId>
+            <artifactId>pty4j</artifactId>
+            <version>${pty4j.version}</version>
+        </dependency>
+        <!-- The screen text of the live mode on Windows. LGPL-3.0 or Apache-2.0: the factory takes Apache-2.0. -->
+        <dependency>
+            <groupId>org.jetbrains.jediterm</groupId>
+            <artifactId>jediterm-core</artifactId>
+            <version>${jediterm.version}</version>
+        </dependency>
+        <!-- pty4j logs with SLF4J. Without a provider, SLF4J prints a warning at the first live session. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-nop</artifactId>
+            <version>${slf4j.version}</version>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -73,6 +96,20 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <!-- jediterm-core is not on Maven Central. Only the JetBrains repository has it. -->
+    <repositories>
+        <repository>
+            <id>intellij-dependencies</id>
+            <url>https://packages.jetbrains.team/maven/p/ij/intellij-dependencies</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 
     <build>
         <resources>

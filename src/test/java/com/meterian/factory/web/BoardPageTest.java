@@ -142,7 +142,7 @@ class BoardPageTest {
                 .map(IssueCard::issueNumber).collect(Collectors.toSet());
         return new PageModel(snapshot, NOW, 2, 2, limits, reviewNames, inBlockTarget, IsolationMode.SAME_USER, POLL_INTERVAL,
                 usageWindows, phasesResumeAt, Optional.empty(), contexts, continueRequested, rememberedLabels, enterPlaces,
-                "MeterianHQ/target", viewerOnThisMachine, true, warning, FactoryState.RUNNING, false,
+                "MeterianHQ/target", viewerOnThisMachine, LiveAccess.REMOTE_CONTROL_AND_TERMINAL, warning, FactoryState.RUNNING, false,
                 DEFAULT_COLUMNS, Optional.empty());
     }
 
@@ -151,7 +151,7 @@ class BoardPageTest {
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), Optional.of(budget), model.contexts(),
                 model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(), model.factoryState(),
+                model.viewerOnThisMachine(), model.liveAccess(), model.warning(), model.factoryState(),
                 model.collectionPaused(), model.columns(), model.feature());
     }
 
@@ -170,7 +170,7 @@ class BoardPageTest {
         return new PageModel(model.board(), model.renderedAt(), model.issuesInWork(), model.parallelLimit(),
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(), model.usageWindows(),
                 model.phasesResumeAt(), model.budget(), model.contexts(), model.continueRequested(), model.rememberedLabels(),
-                model.enterPlaces(), model.repositoryFullName(), model.viewerOnThisMachine(), model.liveModeAvailable(),
+                model.enterPlaces(), model.repositoryFullName(), model.viewerOnThisMachine(), model.liveAccess(),
                 model.warning(), model.factoryState(),
                 model.collectionPaused(), columns, model.feature());
     }
@@ -182,7 +182,7 @@ class BoardPageTest {
                 model.limits(), namesByIssue, model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(), model.continueRequested(),
                 model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(), model.factoryState(),
+                model.viewerOnThisMachine(), model.liveAccess(), model.warning(), model.factoryState(),
                 model.collectionPaused(), model.columns(), model.feature());
     }
 
@@ -190,7 +190,7 @@ class BoardPageTest {
         return new PageModel(model.board(), model.renderedAt(), model.issuesInWork(), model.parallelLimit(),
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(), model.usageWindows(),
                 model.phasesResumeAt(), model.budget(), model.contexts(), model.continueRequested(), model.rememberedLabels(),
-                model.enterPlaces(), model.repositoryFullName(), model.viewerOnThisMachine(), model.liveModeAvailable(),
+                model.enterPlaces(), model.repositoryFullName(), model.viewerOnThisMachine(), model.liveAccess(),
                 model.warning(), factoryState, model.collectionPaused(), model.columns(), model.feature());
     }
 
@@ -199,7 +199,7 @@ class BoardPageTest {
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(),
                 model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(),
+                model.viewerOnThisMachine(), model.liveAccess(), model.warning(),
                 model.factoryState(), true, model.columns(), model.feature());
     }
 
@@ -253,7 +253,7 @@ class BoardPageTest {
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(),
                 model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), model.liveModeAvailable(), model.warning(), model.factoryState(),
+                model.viewerOnThisMachine(), model.liveAccess(), model.warning(), model.factoryState(),
                 model.collectionPaused(), model.columns(), Optional.of(feature));
     }
 
@@ -382,12 +382,36 @@ class BoardPageTest {
         assertThat(html).doesNotContain("/open-terminal").doesNotContain(">Terminal<");
     }
 
+    @Test
+    void withRemoteControlOnlyTheCardHasTheBrowserButtonAndNoTerminalButton() {
+        PageModel model = withLiveAccess(model(List.of(card(waitsForApproval(12)))), LiveAccess.REMOTE_CONTROL);
+
+        String html = page.renderBoard(model);
+
+        assertThat(html).contains("/issues/12/enter-browser");
+        assertThat(html).doesNotContain("/enter-terminal").doesNotContain(">Terminal<");
+    }
+
+    @Test
+    void withRemoteControlOnlyALiveCardHasTheBrowserLinkAndNoOpenTerminalButton() {
+        PageModel model = withLiveAccess(model(List.of(card(liveRecord(12, LINK)))), LiveAccess.REMOTE_CONTROL);
+
+        String html = page.renderBoard(model);
+
+        assertThat(html).contains("href=\"" + LINK + "\"").contains("Browser</a>");
+        assertThat(html).doesNotContain("/open-terminal").doesNotContain(">Terminal<");
+    }
+
     private static PageModel withoutTheLiveMode(PageModel model) {
+        return withLiveAccess(model, LiveAccess.NONE);
+    }
+
+    private static PageModel withLiveAccess(PageModel model, LiveAccess liveAccess) {
         return new PageModel(model.board(), model.renderedAt(), model.issuesInWork(), model.parallelLimit(),
                 model.limits(), model.reviewNames(), model.inBlockTarget(), model.isolationMode(), model.pollInterval(),
                 model.usageWindows(), model.phasesResumeAt(), model.budget(), model.contexts(),
                 model.continueRequested(), model.rememberedLabels(), model.enterPlaces(), model.repositoryFullName(),
-                model.viewerOnThisMachine(), false, model.warning(), model.factoryState(),
+                model.viewerOnThisMachine(), liveAccess, model.warning(), model.factoryState(),
                 model.collectionPaused(), model.columns(), model.feature());
     }
 

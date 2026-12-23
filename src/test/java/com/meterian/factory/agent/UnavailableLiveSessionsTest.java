@@ -30,13 +30,6 @@ class UnavailableLiveSessionsTest {
     }
 
     @Test
-    void onWindowsGivesWindowsAsTheReason() {
-        assertThatThrownBy(() -> UnavailableLiveSessions.createForWindows().openTerminal(7))
-                .isInstanceOf(LiveSessionException.class)
-                .hasMessage("The live mode is not available on Windows yet. Answer on GitHub.");
-    }
-
-    @Test
     void hasNoOpenSessionAndNoContinueRequest() {
         sessions.requestContinue(7);
 

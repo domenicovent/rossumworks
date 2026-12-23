@@ -1,6 +1,7 @@
 package com.meterian.factory;
 
 import com.meterian.factory.agent.ClaudeAgentRunner;
+import com.meterian.factory.agent.ConPtyLiveSessions;
 import com.meterian.factory.agent.ContinueMarkerWatcher;
 import com.meterian.factory.agent.LiveContextReader;
 import com.meterian.factory.agent.LiveFiles;
@@ -15,7 +16,6 @@ import com.meterian.factory.configuration.ConfigurationException;
 import com.meterian.factory.configuration.ConfigurationLoader;
 import com.meterian.factory.configuration.ConfigurationReport;
 import com.meterian.factory.configuration.FactoryConfiguration;
-import com.meterian.factory.configuration.ProviderName;
 import com.meterian.factory.configuration.RepositoryName;
 import com.meterian.factory.configuration.WebSettings;
 import com.meterian.factory.definition.BuiltInDefinition;
@@ -47,6 +47,7 @@ import com.meterian.factory.ownership.GitHubOwnershipGuard;
 import com.meterian.factory.ownership.LostIssues;
 import com.meterian.factory.ownership.OwnershipGuard;
 import com.meterian.factory.process.CommandLookup;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.provider.Provider;
 import com.meterian.factory.provider.Providers;
 import com.meterian.factory.provider.SubscriptionProvider;
@@ -66,6 +67,7 @@ import com.meterian.factory.usage.UsageTracker;
 import com.meterian.factory.web.BoardPage;
 import com.meterian.factory.web.ConsoleRenderer;
 import com.meterian.factory.web.LabelWriter;
+import com.meterian.factory.web.LiveAccess;
 import com.meterian.factory.web.NoPasswordLogin;
 import com.meterian.factory.web.PageActions;
 import com.meterian.factory.web.PageLogin;
@@ -126,6 +128,8 @@ public final class Main {
     private static final Duration LOOP_END_TIMEOUT = Duration.ofMinutes(1);
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
     private static final String CLAUDE_HOME_VARIABLE = "CLAUDE_CONFIG_DIR";
+    /** The folder of the work folder where pty4j copies its native files on Windows. */
+    private static final String PTY4J_NATIVE_FOLDER = "pty4j";
     private static final String LAN_WARNING = "The web page is open to the LAN with plain HTTP. "
             + "Another device on the LAN can read the password and the cookie.";
     private static final String SESSION_COOKIE_NAME = "factory_session";
@@ -147,7 +151,7 @@ public final class Main {
                        LostIssues lostIssues, WorkerEvents events, ConsoleLines consoleLines) {
 
         static SharedState create(FactoryConfiguration configuration) throws StartupException {
-            return create(configuration, SubscriptionProvider.createForThisSystem());
+            return create(configuration, new SubscriptionProvider());
         }
 
         /** The budget of API key mode uses the time zone of this machine for its midnight. */
@@ -442,7 +446,7 @@ public final class Main {
         DefinitionSource definitions = prepareFeatureDefinitions(configuration, gitHub, git, source);
         DefinitionReport.describe(definition, definitions).forEach(errors::println);
         BuildRunner buildRunner = new BuildRunner(StartChecks.verifyBuildShell(System.getenv()));
-        LiveSessions liveSessions = createLiveSessions(configuration, provider, liveFiles);
+        LiveSessions liveSessions = createLiveSessions(configuration, provider, liveFiles, OperatingSystem.detect());
         IssueWorkflow workflow = createWorkflow(configuration, gitHub, git, agentRunner, buildRunner,
                 workerLogin, liveSessions, shared, definitions, retries);
         ExecutorService executor = Executors.newFixedThreadPool(configuration.limits().parallelIssues());
@@ -451,7 +455,8 @@ public final class Main {
         Worker worker = new Worker(configuration, gitHub, workflow, definitions, phaseStopper, shared.pageRequests(),
                 workerLogin, executor, liveSessions, Clock.systemUTC(), shared.board(), shared.factorySwitch(),
                 shared.collectionSwitch(), shared.lostIssues(), shared.events());
-        Optional<WebServer> webServer = createWebServer(configuration, shared, liveSessions, provider.hasLiveMode(),
+        Optional<WebServer> webServer = createWebServer(configuration, shared, liveSessions,
+                LiveAccess.find(provider.hasLiveMode(), OperatingSystem.detect()),
                 createLabelWriter(gitHub),
                 definitions, () -> worker.findFeatureWarning().or(definitions::warning),
                 worker::countUsedSlots, worker::countRunningWork, worker::requestEarlyPoll, claudeHome);
@@ -495,19 +500,20 @@ public final class Main {
     }
 
     /**
-     * API key mode has no live mode: an interactive claude gets no answer with the key. The subscription has no
-     * live mode on Windows yet.
+     * API key mode has no live mode: an interactive claude gets no answer with the key. With the subscription, Windows
+     * opens the live session in ConPTY, and Linux and macOS open it in tmux.
      */
-    private static LiveSessions createLiveSessions(FactoryConfiguration configuration, Provider provider,
-                                                   LiveFiles liveFiles) {
-        if (provider.name() == ProviderName.ANTHROPIC_API_KEY) {
+    static LiveSessions createLiveSessions(FactoryConfiguration configuration, Provider provider,
+                                           LiveFiles liveFiles, OperatingSystem operatingSystem) {
+        if (!provider.hasLiveMode()) {
             return UnavailableLiveSessions.createForApiKey();
         }
-        if (!provider.hasLiveMode()) {
-            return UnavailableLiveSessions.createForWindows();
+        if (operatingSystem == OperatingSystem.WINDOWS) {
+            return new ConPtyLiveSessions(configuration.claude(), liveFiles, System.getenv(),
+                    LiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.workDirectory().resolve(PTY4J_NATIVE_FOLDER));
         }
         return new TmuxLiveSessions(configuration.claude(), liveFiles, System.getenv(),
-                TmuxLiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.terminalCommand());
+                LiveSessions.DEFAULT_OPEN_TIMEOUT, configuration.terminalCommand());
     }
 
     /** With --definition, the definition folder. Else, the folder .factory of the default branch. */
@@ -545,12 +551,12 @@ public final class Main {
      * Without a web section, the worker serves no page. The page gets only a label writer, never the GitHub
      * client.
      *
-     * @param liveModeAvailable false when the provider has no live mode: the page then hides the live buttons
-     * @param definitions       the definition version of each record, for the limits and the block target of its card
-     * @param warning           the reason why the feature is not open, or why the definition does not load
+     * @param liveAccess  the ways into a live conversation: the page hides the live buttons that cannot work
+     * @param definitions the definition version of each record, for the limits and the block target of its card
+     * @param warning     the reason why the feature is not open, or why the definition does not load
      */
     static Optional<WebServer> createWebServer(FactoryConfiguration configuration, SharedState shared,
-                                               LiveSessions liveSessions, boolean liveModeAvailable,
+                                               LiveSessions liveSessions, LiveAccess liveAccess,
                                                LabelWriter labels, DefinitionLookup definitions,
                                                Supplier<Optional<String>> warning,
                                                IntSupplier usedSlots, IntSupplier runningWork,
@@ -560,12 +566,12 @@ public final class Main {
                 createLogin(settings, configuration.feature()),
                 new PageModelSource(shared.board(), shared.factorySwitch(), shared.collectionSwitch(), shared.usage(),
                         shared.guard(),
-                        shared.contexts(), new LiveContextReader(claudeHome), liveSessions, liveModeAvailable,
+                        shared.contexts(), new LiveContextReader(claudeHome), liveSessions, liveAccess,
                         shared.pageRequests(),
                         new WorkspaceLayout(configuration.workDirectory()), configuration, definitions,
                         warning, usedSlots, runningWork, Clock.systemUTC()),
                 new BoardPage(ZoneId.systemDefault()), shared.board(),
-                new PageActions(labels, shared.pageRequests(), liveSessions, liveModeAvailable, shared.board(),
+                new PageActions(labels, shared.pageRequests(), liveSessions, liveAccess, shared.board(),
                         shared.factorySwitch(), shared.collectionSwitch(), earlyPollRequest, definitions),
                 new ConsoleRenderer(shared.consoleLines(), ZoneId.systemDefault(), Clock.systemUTC())));
     }

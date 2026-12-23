@@ -2,7 +2,8 @@
 # Test double of the interactive claude command in live mode. See the FAKE_CLAUDE_* variables.
 printf '%s\n' "$@" > "$FAKE_CLAUDE_ARGUMENTS"
 env > "$FAKE_CLAUDE_ENVIRONMENT"
-pwd > "$FAKE_CLAUDE_DIRECTORY"
+# On Windows, the sh of Git for Windows gives the Windows form of the path with pwd -W.
+(pwd -W 2>/dev/null || pwd) > "$FAKE_CLAUDE_DIRECTORY"
 if [ "$FAKE_CLAUDE_LIVE_EXIT" = 1 ]; then
   sleep 1
   exit 0

@@ -4,11 +4,13 @@ import com.meterian.factory.configuration.ClaudeSettings;
 import com.meterian.factory.process.ChildEnvironment;
 import com.meterian.factory.process.EnvironmentVariableName;
 import com.meterian.factory.process.OperatingSystem;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public final class ClaudeCommand {
 
@@ -57,6 +59,29 @@ public final class ClaudeCommand {
         arguments.addAll(providerArguments);
         arguments.add("--allowedTools");
         arguments.addAll(request.allowedTools());
+        arguments.add("--disallowedTools");
+        arguments.addAll(settings.disallowedTools());
+        return arguments;
+    }
+
+    /**
+     * The arguments of a live session, after the program: the same session of the agent, with Remote Control, and
+     * the live files of the issue. The tool lists come last, because they take every later word.
+     *
+     * @param settingsFile the settings file of the issue, with the continue hook
+     * @param pluginDirectory the live plugin, with the command /factory:continue
+     * @param allowedTools the allowed tools of the definition of the issue
+     */
+    public static List<String> liveArguments(ClaudeSettings settings, int issueNumber, UUID sessionId,
+                                             Path settingsFile, Path pluginDirectory, List<String> allowedTools) {
+        List<String> arguments = new ArrayList<>();
+        arguments.addAll(List.of("--resume", sessionId.toString()));
+        arguments.addAll(List.of("--remote-control", "Fix #" + issueNumber));
+        arguments.addAll(List.of("--settings", settingsFile.toString()));
+        arguments.addAll(List.of("--plugin-dir", pluginDirectory.toString()));
+        arguments.addAll(humanLanguageArguments());
+        arguments.add("--allowedTools");
+        arguments.addAll(allowedTools);
         arguments.add("--disallowedTools");
         arguments.addAll(settings.disallowedTools());
         return arguments;

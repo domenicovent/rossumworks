@@ -127,7 +127,7 @@ class PageModelSourceTest {
                 new WorkerLimits(3, Duration.ofSeconds(45), 0.90), Map.of(), IsolationMode.SAME_USER,
                 ClaudeSettings.createDefaults(), Optional.empty(), FactoryConfiguration.DEFAULT_TERMINAL_COMMAND, false);
         configuration = configurationChange.apply(configuration);
-        return new PageModelSource(board, factorySwitch, collectionSwitch, usage, usage, contexts, new LiveContextReader(claudeHome()), liveSessions, true,
+        return new PageModelSource(board, factorySwitch, collectionSwitch, usage, usage, contexts, new LiveContextReader(claudeHome()), liveSessions, LiveAccess.REMOTE_CONTROL_AND_TERMINAL,
                 pageRequests, new WorkspaceLayout(workDirectory), configuration, definitions, () -> warning,
                 () -> usedSlots, () -> runningWork, clock);
     }

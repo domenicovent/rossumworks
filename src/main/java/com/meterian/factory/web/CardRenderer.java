@@ -1,7 +1,7 @@
 package com.meterian.factory.web;
 
 import com.meterian.factory.agent.ContextUsage;
-import com.meterian.factory.agent.TmuxLiveSessions;
+import com.meterian.factory.agent.RemoteControlLink;
 import com.meterian.factory.board.FactoryState;
 import com.meterian.factory.board.IssueCard;
 import com.meterian.factory.state.ActionType;
@@ -150,7 +150,7 @@ final class CardRenderer {
             html.append(" Open it again or somewhere else:");
         }
         html.append("</p>");
-        if (!TmuxLiveSessions.isRemoteControlLink(link.get())) {
+        if (!RemoteControlLink.isRemoteControlLink(link.get())) {
             html.append("<p class=\"open-label\">Remote Control: ").append(Html.escape(link.get())).append("</p>");
         }
         if (!openGroup.isEmpty()) {
@@ -176,7 +176,7 @@ final class CardRenderer {
             appendPlaceForm(group, card.issueNumber(), PageAction.OPEN_TERMINAL, chosenPlace == LivePlace.TERMINAL,
                     fingerprint, suspended);
         }
-        if (TmuxLiveSessions.isRemoteControlLink(link)) {
+        if (RemoteControlLink.isRemoteControlLink(link)) {
             appendExternalLinkStart(group, link, createPlaceAttributes(chosenPlace == LivePlace.BROWSER,
                     "Browser", BROWSER_TOOLTIP));
             group.append("Browser</a>");
@@ -289,7 +289,7 @@ final class CardRenderer {
     private static boolean isPossible(PageAction action, IssueCard card, PageModel model) {
         return action.isPossible(card, model.continueRequested().contains(card.issueNumber()),
                 model.findRememberedLabels(card.issueNumber()), model.viewerOnThisMachine(),
-                model.liveModeAvailable(), model.isInBlockTarget(card.issueNumber()));
+                model.liveAccess(), model.isInBlockTarget(card.issueNumber()));
     }
 
     /** A button of a place has a tooltip. Its accessible name has the name of the button and the tooltip. */

@@ -82,6 +82,17 @@ public final class ProcessGroupLauncher {
         return builder.start();
     }
 
+    /**
+     * On Windows only, starts a process that another library creates, for example in a pseudo-terminal. The process
+     * joins a new Job Object before it runs. It also needs a call of ProcessGroup.terminate.
+     */
+    public Process startSuspended(SuspendedProcessStarter starter) throws IOException {
+        if (operatingSystem != OperatingSystem.WINDOWS) {
+            throw new UnsupportedOperationException("Only Windows starts a suspended process with a Job Object.");
+        }
+        return WindowsProcessTree.startSuspended(starter);
+    }
+
     private static ProcessBuilder prepareWithSetsid(List<String> command, Map<String, String> environment) {
         return createBuilder(List.of(SETSID_PROGRAM, "--wait"), command, environment);
     }

@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  * @param reviewNames       the names of the reviews of each card, by issue number, from the definition of its record
  * @param inBlockTarget     the issues whose state is the block target of the definition of their record
  * @param phasesResumeAt    the end of the wait of the guard, for the usage windows or for the daily budget
- * @param liveModeAvailable false in API key mode and on Windows: the page then shows no live mode button
+ * @param liveAccess        the ways into a live conversation: the page shows only the live buttons that can work
  * @param warning           the reason why the feature is not open, or why the definition does not load
  * @param factoryState      the state of the whole factory: running, stopping, or stopped
  * @param collectionPaused  true when the owner paused the collection of new issues
@@ -50,7 +50,7 @@ public record PageModel(
         Map<Integer, LivePlace> enterPlaces,
         String repositoryFullName,
         boolean viewerOnThisMachine,
-        boolean liveModeAvailable,
+        LiveAccess liveAccess,
         Optional<String> warning,
         FactoryState factoryState,
         boolean collectionPaused,

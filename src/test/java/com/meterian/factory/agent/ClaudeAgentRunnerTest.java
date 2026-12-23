@@ -153,7 +153,7 @@ class ClaudeAgentRunnerTest {
         ClaudeSettings settings = settingsFor("success.jsonl", Map.of("FAKE_CLAUDE_SLEEP", "30"));
         ClaudeAgentRunner[] holder = new ClaudeAgentRunner[1];
         holder[0] = new ClaudeAgentRunner(settings, Clock.systemUTC(), directory,
-                SubscriptionProvider.createForThisSystem(), System.getenv(),
+                new SubscriptionProvider(), System.getenv(),
                 issueNumber -> holder[0].stopPhase(issueNumber));
         long start = System.nanoTime();
 
@@ -373,7 +373,7 @@ class ClaudeAgentRunnerTest {
 
     private ClaudeAgentRunner runnerFor(String stream, Map<String, String> options, Map<String, String> parent)
             throws IOException, URISyntaxException {
-        return runnerFor(stream, options, parent, SubscriptionProvider.createForThisSystem());
+        return runnerFor(stream, options, parent, new SubscriptionProvider());
     }
 
     private ClaudeAgentRunner runnerFor(String stream, Map<String, String> options, Map<String, String> parent,
