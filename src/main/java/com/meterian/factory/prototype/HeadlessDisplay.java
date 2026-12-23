@@ -6,7 +6,7 @@ import com.jediterm.terminal.emulator.mouse.MouseFormat;
 import com.jediterm.terminal.emulator.mouse.MouseMode;
 import com.jediterm.terminal.model.TerminalSelection;
 
-/** A display that shows nothing: the worker reads only the text buffer of the terminal. */
+/** A display that shows nothing: the prototype reads only the text buffer of the terminal. */
 final class HeadlessDisplay implements TerminalDisplay {
 
     private String windowTitle = "";
@@ -24,7 +24,7 @@ final class HeadlessDisplay implements TerminalDisplay {
     }
 
     @Override
-    public void scrollArea(int scrollRegionTop, int scrollRegionSize, int dy) {
+    public void scrollArea(int scrollRegionTop, int scrollRegionSize, int scrollDistance) {
     }
 
     @Override

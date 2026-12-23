@@ -1,6 +1,7 @@
 package com.meterian.factory.prototype;
 
 import com.meterian.factory.agent.ClaudeCommand;
+import com.meterian.factory.agent.LiveFiles;
 import com.pty4j.PtyProcess;
 import com.pty4j.PtyProcessBuilder;
 import java.io.File;
@@ -10,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,14 +20,16 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Throwaway prototype of #13. It answers one question: can the live mode work on Windows with Remote Control?
  * It starts claude.exe in ConPTY with pty4j, reads the screen with jediterm, answers the trust prompt, and prints
  * the Remote Control link. Run it from the shaded jar:
- * {@code java -cp target/rossumworks-*.jar com.meterian.factory.prototype.WindowsLiveModePrototype
- * <worktree> <session-id> <minutes-to-keep-open>}.
+ * {@code java --enable-native-access=ALL-UNNAMED -cp target/rossumworks-*.jar
+ * com.meterian.factory.prototype.WindowsLiveModePrototype <worktree> <session-id> <minutes-to-keep-open>
+ * [<live-folder>]}. With a live folder, the command also gets the settings file and the live plugin of LiveFiles.
  */
 public final class WindowsLiveModePrototype {
 
@@ -34,13 +38,14 @@ public final class WindowsLiveModePrototype {
     private static final Duration OPEN_TIMEOUT = Duration.ofSeconds(90);
     private static final Duration POLL_INTERVAL = Duration.ofMillis(500);
     private static final Duration TRUST_PROMPT_SETTLE_TIME = Duration.ofSeconds(1);
-    private static final Duration TRUST_ANSWER_RETRY_TIME = Duration.ofSeconds(3);
-    private static final Pattern LINK = Pattern.compile("https://claude\\.ai/code/session_[A-Za-z0-9]+");
+    private static final Duration ANSWER_RETRY_TIME = Duration.ofSeconds(3);
+    private static final Duration STOP_TIMEOUT = Duration.ofSeconds(10);
+    private static final int ISSUE_NUMBER = 13;
+    private static final Pattern REMOTE_CONTROL_LINK = Pattern.compile("https://claude\\.ai/code/session_[A-Za-z0-9]+");
     private static final String LINK_LINE = "/remote-control is active";
     private static final String TRUST_PROMPT = "trust this folder";
     private static final String SELECTED_CHOICE_MARK = "\u276F";
-    private static final int TRUST_PROMPT_LINES = 5;
-    private static final String CHROME_DIALOG = "Claude in Chrome extension detected";
+    private static final int DIALOG_LINES = 5;
     private static final Path SCREEN_LOG = Path.of("target", "prototype-screens.log");
 
     private final ScreenEmulator screen;
@@ -56,10 +61,12 @@ public final class WindowsLiveModePrototype {
         Path worktree = Path.of(arguments[0]).toRealPath();
         UUID sessionId = UUID.fromString(arguments[1]);
         Duration keepOpenTime = Duration.ofMinutes(Long.parseLong(arguments[2]));
+        Optional<LiveFiles> liveFiles = installLiveFiles(arguments);
         Files.deleteIfExists(SCREEN_LOG);
         reportWherePty4jComesFrom();
-        PtyProcess process = startClaude(worktree, sessionId);
-        reportTheNativeFolder();
+        Instant startTime = Instant.now();
+        PtyProcess process = startClaude(worktree, createCommand(sessionId, liveFiles));
+        reportTheNativeFolder(startTime);
         ScreenEmulator screen = new ScreenEmulator(new ConPtyConnector(process), SCREEN_WIDTH, SCREEN_HEIGHT);
         screen.start();
         WindowsLiveModePrototype prototype = new WindowsLiveModePrototype(screen, process);
@@ -71,8 +78,16 @@ public final class WindowsLiveModePrototype {
         }
     }
 
-    private static PtyProcess startClaude(Path worktree, UUID sessionId) throws IOException {
-        List<String> command = createCommand(sessionId);
+    private static Optional<LiveFiles> installLiveFiles(String[] arguments) {
+        if (arguments.length < 4) {
+            return Optional.empty();
+        }
+        LiveFiles liveFiles = new LiveFiles(Path.of(arguments[3]));
+        liveFiles.install();
+        return Optional.of(liveFiles);
+    }
+
+    private static PtyProcess startClaude(Path worktree, List<String> command) throws IOException {
         report("COMMAND " + command);
         return new PtyProcessBuilder(command.toArray(String[]::new))
                 .setDirectory(worktree.toString())
@@ -83,12 +98,17 @@ public final class WindowsLiveModePrototype {
                 .start();
     }
 
-    /** The same arguments as TmuxLiveSessions, without the settings file and the live plugin of the factory. */
-    private static List<String> createCommand(UUID sessionId) {
+    /** The same arguments as TmuxLiveSessions. Without live files, the settings file and the live plugin are absent. */
+    private static List<String> createCommand(UUID sessionId, Optional<LiveFiles> liveFiles) {
         List<String> command = new ArrayList<>();
         command.add(findClaudeExecutable().toString());
         command.addAll(List.of("--resume", sessionId.toString()));
-        command.addAll(List.of("--remote-control", "Fix #13"));
+        command.addAll(List.of("--remote-control", "Fix #" + ISSUE_NUMBER));
+        command.add("--no-chrome");
+        liveFiles.ifPresent(files -> {
+            command.addAll(List.of("--settings", files.writeSettingsFile(ISSUE_NUMBER).toString()));
+            command.addAll(List.of("--plugin-dir", files.pluginDirectory().toString()));
+        });
         command.addAll(ClaudeCommand.humanLanguageArguments());
         command.addAll(List.of("--allowedTools", "Read", "Bash(git status:*)"));
         command.addAll(List.of("--disallowedTools", "WebFetch"));
@@ -107,10 +127,20 @@ public final class WindowsLiveModePrototype {
         report("PTY4J FROM " + PtyProcessBuilder.class.getProtectionDomain().getCodeSource().getLocation());
     }
 
-    private static void reportTheNativeFolder() throws IOException {
+    /** Only a folder of this run counts: an old run can leave its folder. */
+    private static void reportTheNativeFolder(Instant startTime) throws IOException {
         try (Stream<Path> folders = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
             folders.filter(folder -> folder.getFileName().toString().startsWith("pty4j-"))
+                    .filter(folder -> isChangedAfter(folder, startTime))
                     .forEach(folder -> report("NATIVE FOLDER " + folder + " " + listFileNames(folder)));
+        }
+    }
+
+    private static boolean isChangedAfter(Path folder, Instant startTime) {
+        try {
+            return Files.getLastModifiedTime(folder).toInstant().isAfter(startTime);
+        } catch (IOException exception) {
+            return false;
         }
     }
 
@@ -127,7 +157,6 @@ public final class WindowsLiveModePrototype {
         long deadline = System.nanoTime() + OPEN_TIMEOUT.toNanos();
         long promptSeenSince = 0;
         long lastAnswerAt = 0;
-        long lastChromeAnswerAt = 0;
         while (System.nanoTime() < deadline) {
             String text = readTheScreen();
             Optional<String> link = findTheLink(text);
@@ -136,11 +165,7 @@ public final class WindowsLiveModePrototype {
             }
             verifyThatClaudeRuns();
             long now = System.nanoTime();
-            if (text.contains(CHROME_DIALOG) && isAnswerLost(now, lastChromeAnswerAt)) {
-                screen.pressEscape();
-                lastChromeAnswerAt = now;
-                report("CHROME DIALOG ANSWERED WITH Escape");
-            } else if (!showsTheTrustPrompt(text)) {
+            if (!showsInTheLastLines(text, TRUST_PROMPT)) {
                 promptSeenSince = 0;
             } else if (promptSeenSince == 0) {
                 promptSeenSince = now;
@@ -165,7 +190,7 @@ public final class WindowsLiveModePrototype {
 
     private void stopClaude() throws InterruptedException {
         process.destroy();
-        boolean ended = process.waitFor(10, TimeUnit.SECONDS);
+        boolean ended = process.waitFor(STOP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
         report("CLAUDE ENDED " + ended + ", EXIT VALUE " + (ended ? process.exitValue() : "none"));
     }
 
@@ -175,22 +200,26 @@ public final class WindowsLiveModePrototype {
         }
     }
 
-    /** Each new screen goes to the screen log, so that the record shows what the worker saw. */
     private String readTheScreen() throws IOException {
-        String text = screen.screenText().lines().map(String::stripTrailing)
-                .reduce("", (screenSoFar, line) -> screenSoFar + line + "\n");
+        String text = screen.readScreenText().lines().map(String::stripTrailing)
+                .collect(Collectors.joining("\n", "", "\n"));
+        logANewScreen(text);
+        return text;
+    }
+
+    /** The screen log shows each screen that the prototype saw, with its time. */
+    private void logANewScreen(String text) throws IOException {
         if (!text.equals(lastLoggedScreen)) {
             lastLoggedScreen = text;
             Files.writeString(SCREEN_LOG, "===== " + LocalTime.now() + "\n" + text, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         }
-        return text;
     }
 
     private static Optional<String> findTheLink(String text) {
         Optional<String> link = Optional.empty();
         for (String line : text.lines().filter(line -> line.contains(LINK_LINE)).toList()) {
-            Matcher matcher = LINK.matcher(line);
+            Matcher matcher = REMOTE_CONTROL_LINK.matcher(line);
             if (matcher.find()) {
                 link = Optional.of(matcher.group());
             }
@@ -198,10 +227,11 @@ public final class WindowsLiveModePrototype {
         return link;
     }
 
-    private static boolean showsTheTrustPrompt(String text) {
+    /** Only the last lines count: old text of a dialog in the conversation does not. */
+    private static boolean showsInTheLastLines(String text, String dialogText) {
         List<String> lines = text.lines().filter(line -> !line.isBlank()).toList();
-        List<String> lastLines = lines.subList(Math.max(0, lines.size() - TRUST_PROMPT_LINES), lines.size());
-        return lastLines.stream().anyMatch(line -> line.contains(TRUST_PROMPT));
+        List<String> lastLines = lines.subList(Math.max(0, lines.size() - DIALOG_LINES), lines.size());
+        return lastLines.stream().anyMatch(line -> line.contains(dialogText));
     }
 
     private static boolean isTimeToAnswer(long now, long promptSeenSince, long lastAnswerAt) {
@@ -210,7 +240,7 @@ public final class WindowsLiveModePrototype {
     }
 
     private static boolean isAnswerLost(long now, long lastAnswerAt) {
-        return lastAnswerAt == 0 || now - lastAnswerAt >= TRUST_ANSWER_RETRY_TIME.toNanos();
+        return lastAnswerAt == 0 || now - lastAnswerAt >= ANSWER_RETRY_TIME.toNanos();
     }
 
     private void answerTheTrustPrompt(String text) {

@@ -38,7 +38,7 @@ final class ScreenEmulator {
         thread.start();
     }
 
-    String screenText() {
+    String readScreenText() {
         return textBuffer.getScreenLines();
     }
 
@@ -51,21 +51,19 @@ final class ScreenEmulator {
         send("\r".getBytes(StandardCharsets.US_ASCII));
     }
 
-    void pressEscape() {
-        send("\u001b".getBytes(StandardCharsets.US_ASCII));
-    }
 
     private void emulateUntilTheEnd() {
         try {
             while (emulator.hasNext()) {
                 emulator.next();
             }
-        } catch (IOException exception) {
-            System.out.println("The emulator stops: " + exception.getMessage());
+        } catch (IOException | RuntimeException exception) {
+            System.out.println("The emulator stops: " + exception);
         }
     }
 
-    private void send(byte[] bytes) {
+    /** The emulator thread sends the answers of the terminal, and the main thread sends the keys. */
+    private synchronized void send(byte[] bytes) {
         try {
             connector.write(bytes);
         } catch (IOException exception) {
