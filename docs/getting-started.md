@@ -34,8 +34,20 @@ The worker also finds the `sh` of the build command. A `sh` on the `PATH` comes 
 folder `cmd` of Git for Windows on the `PATH`, as its installer sets it. When the worker finds no `sh`, it
 does not start, and it tells you to install Git for Windows.
 
-On Windows, the subscription has no live mode. The board shows no buttons Terminal and Browser. An issue that needs a live
-conversation waits in "Waits for you", as with an API key.
+The git of the worker uses SSH with GitHub, and it ignores your `~/.gitconfig`. On Windows, it uses the
+Windows OpenSSH, `C:\Windows\System32\OpenSSH\ssh.exe`, when it exists. The worker never asks for the password
+of a key. Thus a key with a password must be in the Windows SSH agent. To set up the agent, do these steps:
+
+1. In PowerShell as administrator, run `Set-Service ssh-agent -StartupType Automatic`.
+2. In the same window, run `Start-Service ssh-agent`.
+3. In a normal window, run `C:\Windows\System32\OpenSSH\ssh-add.exe $HOME\.ssh\<your key>`.
+4. Run `C:\Windows\System32\OpenSSH\ssh.exe -T -o BatchMode=yes git@github.com`. It must greet you by your
+   GitHub name.
+
+The agent keeps the key after a restart of the computer.
+
+On Windows, the subscription has no live mode. The board shows no buttons Terminal and Browser. An issue that
+needs a live conversation waits in "Waits for you", as with an API key.
 
 On Windows, the private folders and the private files of the worker get an ACL with only your account, in
 place of the mode `0700` or `0600`. When the worker or `create` creates a work folder, or the worker creates a

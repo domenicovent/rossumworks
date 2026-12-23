@@ -19,8 +19,7 @@ final class GitProcess {
             "GIT_CONFIG_GLOBAL", "/dev/null",
             "GIT_CONFIG_NOSYSTEM", "1",
             "GIT_TERMINAL_PROMPT", "0",
-            "GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15"
-                    + " -o ServerAliveCountMax=4");
+            "GIT_SSH_COMMAND", GitSshCommand.create());
     private static final List<String> REDIRECTING_VARIABLES = List.of(
             "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_ASKPASS", "SSH_ASKPASS");
 

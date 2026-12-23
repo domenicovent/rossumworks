@@ -268,8 +268,9 @@ class ProcessGitTest {
 
         String environment = processGit.run(clone, "-c", "alias.environment=!env", "environment");
 
-        assertThat(environment.lines()).contains("GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=30"
-                + " -o ServerAliveInterval=15 -o ServerAliveCountMax=4");
+        assertThat(environment.lines()).anyMatch(line -> line.startsWith("GIT_SSH_COMMAND=")
+                && line.endsWith(" -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15"
+                        + " -o ServerAliveCountMax=4"));
     }
 
     @Test
