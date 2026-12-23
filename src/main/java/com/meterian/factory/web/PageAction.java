@@ -68,6 +68,11 @@ public enum PageAction {
 
     /** True for the buttons that open a terminal window: they work only on the machine of the worker. */
     public boolean needsThisMachine() {
+        return needsTerminal();
+    }
+
+    /** True for the two Terminal buttons: they need a terminal window that attaches to the live session. */
+    public boolean needsTerminal() {
         return this == ENTER_TERMINAL || this == OPEN_TERMINAL;
     }
 
@@ -112,12 +117,16 @@ public enum PageAction {
      * @param continueRequested true when the marker of Continue exists
      * @param rememberedLabels the labels that the page asked for on this issue, see {@link #findRememberedLabels}
      * @param viewerOnThisMachine true when the browser runs on the machine of the worker, see {@link ViewerLocation}
-     * @param liveModeAvailable false in API key mode and on Windows: the live buttons are then never possible
+     * @param liveAccess the ways into a live conversation: without the live mode, no live button is possible, and
+     *                   without a terminal, no Terminal button is possible
      * @param inBlockTarget true when the state of the card is the block target of its definition
      */
     public boolean isPossible(IssueCard card, boolean continueRequested, Set<String> rememberedLabels,
-            boolean viewerOnThisMachine, boolean liveModeAvailable, boolean inBlockTarget) {
-        if (needsLiveMode() && !liveModeAvailable) {
+            boolean viewerOnThisMachine, LiveAccess liveAccess, boolean inBlockTarget) {
+        if (needsLiveMode() && !liveAccess.hasLiveMode()) {
+            return false;
+        }
+        if (needsTerminal() && !liveAccess.hasTerminal()) {
             return false;
         }
         if (needsThisMachine() && !viewerOnThisMachine) {

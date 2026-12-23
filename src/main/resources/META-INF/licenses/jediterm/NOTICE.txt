@@ -1,0 +1,12 @@
+JediTerm
+https://github.com/JetBrains/jediterm
+
+The jar of RossumWorks contains jediterm-core of JetBrains.
+
+JediTerm is dual-licensed under both the LGPLv3 and the Apache 2.0 License.
+You may select, at your option, one of the two licenses.
+RossumWorks selects the Apache 2.0 License. Its text is in the file
+LICENSE-APACHE-2.0.txt of this folder.
+
+Character sets designation and mapping implementation is based on
+respective classes from jVT220 (https://github.com/jawi/jVT220, Apache 2.0 licensed) by J.W. Janssen.

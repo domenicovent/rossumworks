@@ -2,7 +2,7 @@ package com.meterian.factory.web;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.meterian.factory.agent.TmuxLiveSessions;
+import com.meterian.factory.agent.RemoteControlLink;
 import com.meterian.factory.board.BoardState;
 import com.meterian.factory.board.IssueCard;
 import com.sun.net.httpserver.HttpExchange;
@@ -72,7 +72,7 @@ final class LiveHandler implements HttpHandler {
                 .filter(card -> card.issueNumber() == issueNumber)
                 .findFirst()
                 .flatMap(LiveHandler::readLink)
-                .filter(TmuxLiveSessions::isRemoteControlLink);
+                .filter(RemoteControlLink::isRemoteControlLink);
     }
 
     private static Optional<String> readLink(IssueCard card) {

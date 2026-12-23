@@ -3,6 +3,7 @@ package com.meterian.factory.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.meterian.factory.board.IssueCard;
+import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.state.IssueRecord;
 import com.meterian.factory.state.LivePlace;
 import com.meterian.factory.state.LiveSession;
@@ -41,22 +42,27 @@ class PageActionTest {
 
     /** The rule of the action when the page remembers no request. */
     private static boolean isPossible(PageAction action, IssueCard card, boolean continueRequested) {
-        return action.isPossible(card, continueRequested, Set.of(), true, true, isInBlockTarget(card));
+        return action.isPossible(card, continueRequested, Set.of(), true, LiveAccess.REMOTE_CONTROL_AND_TERMINAL, isInBlockTarget(card));
     }
 
     /** The rule of the action for a viewer on this machine, without a continue request. */
     private static boolean isPossibleOnThisMachine(PageAction action, IssueCard card, Set<String> rememberedLabels) {
-        return action.isPossible(card, false, rememberedLabels, true, true, isInBlockTarget(card));
+        return action.isPossible(card, false, rememberedLabels, true, LiveAccess.REMOTE_CONTROL_AND_TERMINAL, isInBlockTarget(card));
     }
 
     /** The rule of the action for a viewer on another device. */
     private static boolean isPossibleFromAnotherDevice(PageAction action, IssueCard card) {
-        return action.isPossible(card, false, Set.of(), false, true, isInBlockTarget(card));
+        return action.isPossible(card, false, Set.of(), false, LiveAccess.REMOTE_CONTROL_AND_TERMINAL, isInBlockTarget(card));
+    }
+
+    /** The rule of the action on Windows, for a viewer on this machine: Remote Control is the only way in. */
+    private static boolean isPossibleWithRemoteControlOnly(PageAction action, IssueCard card) {
+        return action.isPossible(card, false, Set.of(), true, LiveAccess.REMOTE_CONTROL, isInBlockTarget(card));
     }
 
     /** The rule of the action in API key mode, for a viewer on this machine. */
     private static boolean isPossibleWithoutTheLiveMode(PageAction action, IssueCard card) {
-        return action.isPossible(card, false, Set.of(), true, false, isInBlockTarget(card));
+        return action.isPossible(card, false, Set.of(), true, LiveAccess.NONE, isInBlockTarget(card));
     }
 
     @Test
@@ -217,6 +223,25 @@ class PageActionTest {
     void onlyTheLiveActionsNeedTheLiveMode() {
         assertThat(Arrays.stream(PageAction.values()).filter(PageAction::needsLiveMode))
                 .containsExactly(PageAction.ENTER_TERMINAL, PageAction.ENTER_BROWSER, PageAction.OPEN_TERMINAL);
+    }
+
+    @Test
+    void withRemoteControlOnlyBrowserIsPossibleAndTerminalIsNot() {
+        IssueCard started = card(startedRecord("implement"));
+        IssueCard live = card(liveRecord(Optional.of(LINK)));
+
+        assertThat(isPossibleWithRemoteControlOnly(PageAction.ENTER_BROWSER, started)).isTrue();
+        assertThat(isPossibleWithRemoteControlOnly(PageAction.ENTER_TERMINAL, started)).isFalse();
+        assertThat(isPossibleWithRemoteControlOnly(PageAction.OPEN_TERMINAL, live)).isFalse();
+        assertThat(isPossibleWithRemoteControlOnly(PageAction.CONTINUE, live)).isTrue();
+    }
+
+    @Test
+    void windowsHasRemoteControlOnlyAndApiKeyModeHasNoLiveAccess() {
+        assertThat(LiveAccess.find(true, OperatingSystem.WINDOWS)).isEqualTo(LiveAccess.REMOTE_CONTROL);
+        assertThat(LiveAccess.find(true, OperatingSystem.LINUX)).isEqualTo(LiveAccess.REMOTE_CONTROL_AND_TERMINAL);
+        assertThat(LiveAccess.find(true, OperatingSystem.MACOS)).isEqualTo(LiveAccess.REMOTE_CONTROL_AND_TERMINAL);
+        assertThat(LiveAccess.find(false, OperatingSystem.WINDOWS)).isEqualTo(LiveAccess.NONE);
     }
 
     @Test

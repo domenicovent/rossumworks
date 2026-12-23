@@ -4,6 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
+import com.meterian.factory.agent.ConPtyLiveSessions;
+import com.meterian.factory.agent.LiveFiles;
+import com.meterian.factory.agent.LiveSessions;
+import com.meterian.factory.agent.TmuxLiveSessions;
+import com.meterian.factory.agent.UnavailableLiveSessions;
 import com.meterian.factory.configuration.ClaudeSettings;
 import com.meterian.factory.configuration.FactoryConfiguration;
 import com.meterian.factory.configuration.IsolationMode;
@@ -26,6 +31,7 @@ import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.process.ProcessGroupLauncher;
 import com.meterian.factory.provider.ApiKeyProvider;
 import com.meterian.factory.provider.Provider;
+import com.meterian.factory.provider.SubscriptionProvider;
 import com.meterian.factory.setup.CreateOptions;
 import com.meterian.factory.setup.DefaultConfiguration;
 import com.meterian.factory.setup.WorkerFileFinder;
@@ -36,6 +42,7 @@ import com.meterian.factory.testing.FakeLiveSessions;
 import com.meterian.factory.testing.FakePrograms;
 import com.meterian.factory.testing.RecordStates;
 import com.meterian.factory.web.CardFingerprint;
+import com.meterian.factory.web.LiveAccess;
 import com.meterian.factory.web.NoPasswordLogin;
 import com.meterian.factory.web.WebServer;
 import com.meterian.factory.web.login.PasswordHash;
@@ -609,6 +616,31 @@ class MainTest {
     }
 
     @Test
+    void selectsTheLiveSessionsOfTheProviderAndOfTheOperatingSystem() throws Exception {
+        FactoryConfiguration configuration = configuration(Optional.empty());
+        LiveFiles liveFiles = new LiveFiles(configuration.liveDirectory());
+        Provider subscription = new SubscriptionProvider();
+        Provider apiKey = new ApiKeyProvider(temporaryDirectory.resolve("api-key-settings.json"),
+                new BigDecimal("20"));
+
+        assertThat(selectLiveSessions(configuration, subscription, liveFiles, OperatingSystem.WINDOWS))
+                .isInstanceOf(ConPtyLiveSessions.class);
+        assertThat(selectLiveSessions(configuration, subscription, liveFiles, OperatingSystem.LINUX))
+                .isInstanceOf(TmuxLiveSessions.class);
+        assertThat(selectLiveSessions(configuration, subscription, liveFiles, OperatingSystem.MACOS))
+                .isInstanceOf(TmuxLiveSessions.class);
+        assertThat(selectLiveSessions(configuration, apiKey, liveFiles, OperatingSystem.WINDOWS))
+                .isInstanceOf(UnavailableLiveSessions.class);
+    }
+
+    /** The same two steps as the start of the worker: the live access, then the live sessions. */
+    private static LiveSessions selectLiveSessions(FactoryConfiguration configuration, Provider provider,
+                                                   LiveFiles liveFiles, OperatingSystem operatingSystem) {
+        LiveAccess liveAccess = LiveAccess.find(provider.hasLiveMode(), operatingSystem);
+        return Main.createLiveSessions(configuration, liveAccess, liveFiles);
+    }
+
+    @Test
     void describesTheWebAddress() {
         assertThat(Main.describeWebAddress(webSettings("127.0.0.1", 8090))).isEqualTo("http://127.0.0.1:8090/");
         assertThat(Main.describeWebAddress(webSettings("::1", 8090))).isEqualTo("http://[::1]:8090/");
@@ -663,7 +695,8 @@ class MainTest {
         FactoryConfiguration configuration = configuration(Optional.empty());
 
         Optional<WebServer> server = Main.createWebServer(configuration, Main.SharedState.create(configuration),
-                new FakeLiveSessions(), true, Main.createLabelWriter(new FakeGitHubClient()), BUILT_IN,
+                new FakeLiveSessions(), LiveAccess.REMOTE_CONTROL_AND_TERMINAL,
+                Main.createLabelWriter(new FakeGitHubClient()), BUILT_IN,
                 Optional::empty, () -> 0, () -> 0, () -> { },
                 temporaryDirectory.resolve("claude-home"));
 
@@ -697,7 +730,8 @@ class MainTest {
         WebSettings settings = new WebSettings("127.0.0.1", WebSettings.FREE_PORT, Optional.empty());
         FactoryConfiguration configuration = configuration(Optional.of(settings));
         WebServer server = Main.createWebServer(configuration, Main.SharedState.create(configuration),
-                new FakeLiveSessions(), true, Main.createLabelWriter(new FakeGitHubClient()), BUILT_IN,
+                new FakeLiveSessions(), LiveAccess.REMOTE_CONTROL_AND_TERMINAL,
+                Main.createLabelWriter(new FakeGitHubClient()), BUILT_IN,
                 Optional::empty, () -> 0, () -> 0, () -> { }, temporaryDirectory.resolve("claude-home")).orElseThrow();
         Main.startWebServer(server, settings, errors);
         return server;
@@ -709,7 +743,8 @@ class MainTest {
             int port = occupied.getLocalPort();
             FactoryConfiguration configuration = configuration(Optional.of(webSettings("127.0.0.1", port)));
             WebServer server = Main.createWebServer(configuration, Main.SharedState.create(configuration),
-                    new FakeLiveSessions(), true, Main.createLabelWriter(new FakeGitHubClient()), BUILT_IN,
+                    new FakeLiveSessions(), LiveAccess.REMOTE_CONTROL_AND_TERMINAL,
+                    Main.createLabelWriter(new FakeGitHubClient()), BUILT_IN,
                     Optional::empty, () -> 0, () -> 0, () -> { }, temporaryDirectory.resolve("claude-home")).orElseThrow();
 
             assertThatThrownBy(() -> Main.startWebServer(server, configuration.web().orElseThrow(), errors))
@@ -726,7 +761,8 @@ class MainTest {
         gitHub.addIssue(12, "Fix the login", "body");
         shared.board().recordIssue(new Issue(12, "Fix the login", "body", Set.of("factory")),
                 RecordStates.move(RecordStates.queued(12).withAgentSessionStarted(), "waits-for-approval"));
-        WebServer server = Main.createWebServer(configuration, shared, new FakeLiveSessions(), true,
+        WebServer server = Main.createWebServer(configuration, shared, new FakeLiveSessions(),
+                LiveAccess.REMOTE_CONTROL_AND_TERMINAL,
                 Main.createLabelWriter(gitHub), BUILT_IN, Optional::empty, () -> 1, () -> 1, () -> { },
                 temporaryDirectory.resolve("claude-home")).orElseThrow();
         Main.startWebServer(server, configuration.web().orElseThrow(), errors);

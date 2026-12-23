@@ -3,7 +3,6 @@ package com.meterian.factory.provider;
 import com.meterian.factory.agent.CredentialMismatchException;
 import com.meterian.factory.agent.SessionReport;
 import com.meterian.factory.configuration.ProviderName;
-import com.meterian.factory.process.OperatingSystem;
 import com.meterian.factory.usage.CostEvents;
 import com.meterian.factory.usage.PhaseGuard;
 import com.meterian.factory.usage.UsageTracker;
@@ -11,22 +10,12 @@ import java.time.Clock;
 import java.util.List;
 
 /**
- * The sessions use the claude login of the owner. Only the subscription sends usage windows. It has the live mode
- * on Linux and macOS, and not on Windows yet.
+ * The sessions use the claude login of the owner. Only the subscription sends usage windows, and only the
+ * subscription has the live mode, on each operating system.
  */
 public final class SubscriptionProvider implements Provider {
 
     private static final String SUBSCRIPTION_SOURCE = "none";
-
-    private final OperatingSystem operatingSystem;
-
-    public SubscriptionProvider(OperatingSystem operatingSystem) {
-        this.operatingSystem = operatingSystem;
-    }
-
-    public static SubscriptionProvider createForThisSystem() {
-        return new SubscriptionProvider(OperatingSystem.detect());
-    }
 
     @Override
     public ProviderName name() {
@@ -62,7 +51,7 @@ public final class SubscriptionProvider implements Provider {
 
     @Override
     public boolean hasLiveMode() {
-        return operatingSystem != OperatingSystem.WINDOWS;
+        return true;
     }
 
     @Override
