@@ -1,7 +1,7 @@
 name: Native program
 
 # Builds the native program of RossumWorks and tests it on each platform.
-# release.yml calls it before a release. Run it by hand before a tag push.
+# release.yml calls it before a release. Run this workflow by hand before a tag push.
 on:
   workflow_dispatch:
   workflow_call:
